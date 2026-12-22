@@ -1,0 +1,3734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Park Gym PPL" />
+  <title>3D Outdoor Gym & PPL Workout Visualizer</title>
+  <style>
+:root {
+  --bg-panel: rgba(15, 23, 42, 0.88);
+  --bg-card: rgba(30, 41, 59, 0.76);
+  --bg-card-hover: rgba(51, 65, 85, 0.9);
+  --border: rgba(148, 163, 184, 0.22);
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #38bdf8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #0f172a;
+  color: var(--text-main);
+  overscroll-behavior: none;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+}
+
+#canvas-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#canvas-container canvas:active {
+  cursor: grabbing;
+}
+
+/* Side Panel (Desktop) -> Bottom Sheet (Mobile) */
+.side-panel {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  bottom: 14px;
+  width: 326px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  transition: transform 0.25s ease;
+}
+
+.side-panel.collapsed {
+  transform: translateX(calc(-100% - 20px));
+}
+
+.sheet-handle-bar {
+  display: none;
+}
+
+.panel-header {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.panel-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #f8fafc;
+}
+
+.panel-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.icon-btn {
+  background: rgba(51, 65, 85, 0.65);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  background: rgba(71, 85, 105, 0.85);
+}
+
+.panel-toggle-floating {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 12;
+  display: none;
+  background: var(--bg-panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+
+.panel-toggle-floating.visible {
+  display: block;
+}
+
+/* Day Tabs */
+.day-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 10px 12px 6px;
+}
+
+.day-tab {
+  background: var(--bg-card);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.day-tab:hover {
+  color: var(--text-main);
+  background: var(--bg-card-hover);
+}
+
+.day-tab.active {
+  color: #0f172a;
+  background: var(--accent);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.day-meta {
+  padding: 2px 14px 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Exercise List */
+.exercise-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.exercise-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.exercise-list::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 99px;
+}
+
+.exercise-card {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.exercise-card:hover {
+  background: var(--bg-card-hover);
+}
+
+.exercise-card.active {
+  border-color: var(--accent);
+  background: rgba(14, 165, 233, 0.18);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28);
+}
+
+.exercise-card.completed {
+  opacity: 0.62;
+}
+
+.exercise-card.completed .exercise-name {
+  text-decoration: line-through;
+}
+
+.done-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1.5px solid rgba(148, 163, 184, 0.5);
+  background: rgba(15, 23, 42, 0.5);
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.exercise-card.completed .done-toggle {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.exercise-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.exercise-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.exercise-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.exercise-sets {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.exercise-equip {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Playback Controls */
+.playback-bar {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  left: 356px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 16px;
+  background: var(--bg-panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32);
+  transition: left 0.25s ease;
+}
+
+.side-panel.collapsed ~ .playback-bar {
+  left: 16px;
+}
+
+.active-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.active-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.active-title {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.active-cue {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.controls-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.play-btn {
+  background: var(--accent);
+  color: #0f172a;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  min-width: 78px;
+  transition: filter 0.15s ease;
+}
+
+.play-btn:hover {
+  filter: brightness(1.08);
+}
+
+.speed-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.speed-control input[type="range"] {
+  width: 92px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.speed-value {
+  min-width: 34px;
+  font-weight: 700;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-hint {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 8;
+  background: var(--bg-panel);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Mobile Phone Layout: Top 3D Viewport + Bottom Workout Sheet */
+@media (max-width: 780px) {
+  .hud-hint {
+    display: none;
+  }
+
+  .playback-bar {
+    top: max(10px, env(safe-area-inset-top));
+    left: 10px;
+    right: 10px;
+    bottom: auto;
+    padding: 8px 11px;
+    gap: 8px;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .side-panel.collapsed ~ .playback-bar {
+    left: 10px;
+  }
+
+  .active-cue {
+    display: none;
+  }
+
+  .speed-control span:first-child {
+    display: none;
+  }
+
+  .speed-control input[type="range"] {
+    width: 64px;
+  }
+
+  .play-btn {
+    padding: 7px 11px;
+    min-width: 64px;
+  }
+
+  .side-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 46dvh;
+    max-height: 420px;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .side-panel.collapsed {
+    transform: translateY(105%);
+  }
+
+  .sheet-handle-bar {
+    display: flex;
+    justify-content: center;
+    padding: 7px 0 2px;
+  }
+
+  .sheet-pill {
+    width: 40px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.45);
+  }
+
+  .panel-header {
+    padding: 6px 14px 8px;
+  }
+
+  .panel-toggle-floating {
+    top: auto;
+    left: 50%;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 10px 18px;
+    border-radius: 99px;
+  }
+
+  .exercise-card {
+    padding: 11px 12px;
+  }
+}
+
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+<div id="canvas-container"></div>
+
+  <button id="show-panel-btn" class="panel-toggle-floating" title="Show workout panel">
+    PPL Workouts
+  </button>
+
+  <aside id="side-panel" class="side-panel">
+    <div class="sheet-handle-bar">
+      <span class="sheet-pill"></span>
+    </div>
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">Outdoor Gym PPL</div>
+        <div class="panel-subtitle">Tap an exercise or 3D machine</div>
+      </div>
+      <div class="header-actions">
+        <button id="reset-view-btn" class="icon-btn" title="Reset camera to full gym">Overview</button>
+        <button id="clear-done-btn" class="icon-btn" title="Uncheck completed exercises">Clear</button>
+        <button id="hide-panel-btn" class="icon-btn" title="Collapse panel">Hide</button>
+      </div>
+    </div>
+
+    <div id="day-tabs" class="day-tabs"></div>
+    <div id="day-meta" class="day-meta"></div>
+    <div id="exercise-list" class="exercise-list"></div>
+  </aside>
+
+  <div class="hud-hint">
+    <span>Drag: Orbit</span>
+    <span>Scroll: Zoom</span>
+    <span>Right-drag: Pan</span>
+    <span>Click equipment: Inspect</span>
+  </div>
+
+  <div class="playback-bar">
+    <div class="active-info">
+      <div id="active-badge" class="active-badge">Day 1: Push</div>
+      <div id="active-title" class="active-title">Select an exercise</div>
+      <div id="active-cue" class="active-cue">Orbit freely or pick a movement from the panel.</div>
+    </div>
+
+    <div class="controls-group">
+      <button id="play-pause-btn" class="play-btn">Pause</button>
+      <label class="speed-control">
+        <span>Speed</span>
+        <input id="speed-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+        <span id="speed-value" class="speed-value">1.0x</span>
+      </label>
+    </div>
+  </div>
+  <script type="module">
+import * as THREE from "three";
+
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const GYM_LAYOUT = {
+  sceneName: "Outdoor_Calisthenics_and_Concrete_Gym_Accurate",
+  units: "meters",
+  groundZones: [
+    {
+      id: "main_concrete_pad",
+      type: "concrete_slab",
+      position: [0, 0, 0],
+      size: [7.2, 0.12, 6.4],
+      notes: "Primary machine pad; bordered on the south (+Z) by the park walkway, west (-X) by graffiti wall, north (-Z) by court fence, east (+X) by tire dirt zone."
+    },
+    {
+      id: "park_walkway",
+      type: "walkway_slab",
+      position: [3.5, 0, 4.4],
+      size: [24.0, 0.04, 2.4],
+      notes: "Tiled-border concrete park walkway separating the main pad & tire pit (north) from the combat pad (south)."
+    },
+    {
+      id: "monkey_bar_strip",
+      type: "concrete_slab",
+      position: [4.6, 0, -5.8],
+      size: [3.6, 0.12, 1.2],
+      notes: "North-east concrete strip directly adjacent to the green-walled chain-link basketball/microfutbol court."
+    },
+    {
+      id: "tire_and_dirt_zone",
+      type: "dirt_grass",
+      position: [6.4, 0, -0.4],
+      size: [5.4, 0.03, 7.0],
+      notes: "Open tree-shaded dirt area directly east of the main pad and north of the walkway, containing truck tires and the giant tractor tire."
+    },
+    {
+      id: "combat_pad",
+      type: "concrete_slab",
+      position: [6.5, 0, 8.8],
+      size: [4.6, 0.12, 4.4],
+      notes: "Separate concrete slab on the south side of the walkway housing the 4-way cross-arm heavy bag post and coiled battle rope."
+    }
+  ],
+  equipment: [
+    {
+      id: "multi_station_rig",
+      name: "Blue/Yellow 4-Way Multi-Station Tower (Pull-Up / Dip / Leg Press / Bench)",
+      zone: "main_concrete_pad",
+      position: [-0.3, 0.12, -1.35],
+      size: [2.3, 2.38, 1.5],
+      color: ["blue", "yellow"],
+      features: ["overhead_pullup_bar", "north_dip_handles", "west_leg_press_lever", "east_attached_bench"]
+    },
+    {
+      id: "seated_rower",
+      name: "Blue/Yellow Seated Rowing Machine",
+      zone: "main_concrete_pad",
+      position: [1.55, 0.12, 0.45],
+      size: [1.2, 1.15, 0.7],
+      color: ["blue", "yellow"]
+    },
+    {
+      id: "elliptical_air_walker",
+      name: "Blue/Yellow Standing Cross-Trainer / Air Walker",
+      zone: "main_concrete_pad",
+      position: [-2.2, 0.12, 2.1],
+      size: [1.1, 1.5, 0.9],
+      color: ["blue", "yellow"]
+    },
+    {
+      id: "decline_situp_bench",
+      name: "Blue Decline Sit-Up Bench with 4 Foam Rollers",
+      zone: "main_concrete_pad",
+      position: [-2.2, 0.12, -0.15],
+      size: [1.5, 0.95, 0.55],
+      color: ["blue"]
+    },
+    {
+      id: "upright_leg_post",
+      name: "Blue Upright Dual-Pad Core / Leg Anchor Post",
+      zone: "main_concrete_pad",
+      position: [-2.55, 0.12, -2.05],
+      size: [0.65, 1.25, 0.65],
+      color: ["blue"]
+    },
+    {
+      id: "low_anchor_bar",
+      name: "Low Blue Floor Push-Up / Core Anchor Bars",
+      zone: "main_concrete_pad",
+      positions: [
+        [2.45, 0.12, 2.05],
+        [2.95, 0.12, 1.05]
+      ],
+      size: [0.9, 0.45, 0.42],
+      color: ["blue"]
+    },
+    {
+      id: "diy_bucket_kettlebell",
+      name: "Concrete Bucket T-Handle Weight on Cinder Blocks",
+      zone: "main_concrete_pad",
+      position: [3.75, 0.12, 0.25],
+      size: [0.55, 0.55, 0.4],
+      color: ["grey", "white"]
+    },
+    {
+      id: "monkey_bars",
+      name: "Blue Overhead Monkey Bars & End Ladders",
+      zone: "monkey_bar_strip",
+      position: [4.6, 0.12, -5.8],
+      size: [3.2, 2.3, 1.0],
+      color: ["blue"]
+    },
+    {
+      id: "concrete_barbells",
+      name: "DIY Concrete & Jug Barbells (6 units)",
+      zone: "main_concrete_pad_and_dirt",
+      positions: [
+        [-3.9, 0.0, 3.3],
+        [-2.3, 0.0, 2.95],
+        [-1.0, 0.12, 1.35],
+        [1.1, 0.12, 2.35],
+        [0.55, 0.12, -1.35],
+        [2.5, 0.0, -3.5]
+      ],
+      size: [1.5, 0.28, 0.28],
+      notes: "Red-shaft yellow barbell, blue-ring white jug barbell, yellow barbell with chain, blue-shaft barbell, and grey concrete barbells."
+    },
+    {
+      id: "concrete_dumbbells",
+      name: "DIY Concrete Dumbbells (4 pairs)",
+      zone: "main_concrete_pad_and_dirt",
+      positions: [
+        [-0.8, 0.12, 2.2],
+        [0.2, 0.12, 0.35],
+        [2.8, 0.12, 2.55],
+        [-3.9, 0.0, -0.5]
+      ],
+      size: [0.45, 0.18, 0.18]
+    },
+    {
+      id: "giant_tractor_tire",
+      name: "Giant Tractor Tire (Heavy Flips)",
+      zone: "tire_and_dirt_zone",
+      position: [6.8, 0.0, -2.1],
+      size: [1.7, 0.65, 1.7],
+      color: ["black"]
+    },
+    {
+      id: "medium_truck_tires",
+      name: "Medium/Large Truck Tires",
+      zone: "tire_and_dirt_zone",
+      positions: [
+        [4.5, 0.0, 1.55],
+        [5.75, 0.0, 2.05],
+        [5.15, 0.0, 2.22]
+      ],
+      size: [1.1, 0.35, 1.1],
+      color: ["black"]
+    },
+    {
+      id: "small_tires",
+      name: "Small Car/Utility Tires (near court fence)",
+      zone: "tire_and_dirt_zone",
+      position: [-5.4, 0.0, -5.1],
+      size: [0.75, 0.25, 0.75],
+      color: ["black"]
+    },
+    {
+      id: "tire_heavy_bag_rig",
+      name: "4-Way Cross-Arm Heavy Bag Post (2 Tire Bags + Teardrop Bag + Speed Disc)",
+      zone: "combat_pad",
+      position: [6.5, 0.12, 8.8],
+      size: [2.2, 2.75, 2.2],
+      color: ["dark_brown", "black"],
+      features: ["two_hanging_stacked_tire_bags", "teardrop_heavy_bag", "speed_bag_disc", "steel_chains"]
+    },
+    {
+      id: "battle_rope",
+      name: "Black Battle Rope (coiled around combat post base)",
+      zone: "combat_pad",
+      position: [6.5, 0.12, 9.35],
+      size: [1.4, 0.15, 1.2],
+      color: ["black"]
+    }
+  ]
+};
+
+const WORKOUT_DAYS = [
+  {
+    id: "push",
+    label: "Day 1: Push",
+    subtitle: "Chest, Shoulders, Triceps & Core",
+    accent: "#38bdf8",
+    exercises: [
+      {
+        id: "bench_press",
+        name: "Tower Barbell Bench Press",
+        setsReps: "4 x 6–8",
+        equipmentId: "concrete_barbells",
+        unitIndex: 4,
+        animType: "bench_press",
+        mannequinPose: { position: [0.35, 0.12, -1.35], rotationY: Math.PI / 2 },
+        cameraOffset: [2.2, 1.6, 2.5],
+        targetOffset: [0.2, 0.65, 0],
+        cue: "Retract shoulder blades on the bench; lower bar to mid-chest, press vertically."
+      },
+      {
+        id: "dips",
+        name: "Parallel Bar Dips",
+        setsReps: "4 x 8–12",
+        equipmentId: "multi_station_rig",
+        animType: "dips",
+        mannequinPose: { position: [-0.3, 0.12, -1.92], rotationY: 0 },
+        cameraOffset: [2.4, 1.9, -2.5],
+        targetOffset: [0, 1.25, 0.25],
+        cue: "Control descent to 90° elbow bend, press smoothly to lockout."
+      },
+      {
+        id: "overhead_press",
+        name: "Red-Shaft Barbell Overhead Press",
+        setsReps: "4 x 6–8",
+        equipmentId: "concrete_barbells",
+        unitIndex: 0,
+        animType: "overhead_press",
+        mannequinPose: { position: [-3.9, 0.0, 3.3], rotationY: 0.4 },
+        cameraOffset: [2.2, 1.7, 2.4],
+        targetOffset: [0, 1.25, 0],
+        cue: "Brace core and glutes; press the red-shaft yellow barbell overhead."
+      },
+      {
+        id: "low_bar_pushups",
+        name: "Low-Bar Incline Push-Ups",
+        setsReps: "3 x 12–15",
+        equipmentId: "low_anchor_bar",
+        unitIndex: 0,
+        animType: "low_bar_pushups",
+        mannequinPose: { position: [2.45, 0.12, 3.31], rotationY: Math.PI },
+        cameraOffset: [2.3, 1.4, 2.2],
+        targetOffset: [0, 0.45, -0.6],
+        cue: "Keep torso rigid from heels to head; lower chest cleanly to the blue bar."
+      },
+      {
+        id: "decline_pushups",
+        name: "Feet-Elevated Upper-Chest Push-Ups",
+        setsReps: "3 x 10–15",
+        equipmentId: "low_anchor_bar",
+        unitIndex: 1,
+        animType: "decline_pushups",
+        mannequinPose: { position: [2.95, 0.12, 1.05], rotationY: 0 },
+        cameraOffset: [2.4, 1.4, 2.4],
+        targetOffset: [0, 0.35, 0.65],
+        cue: "Feet hooked atop the high floor bar; target upper chest with tight core."
+      },
+      {
+        id: "lateral_raises",
+        name: "Concrete Dumbbell Lateral Raises",
+        setsReps: "3 x 12–15",
+        equipmentId: "concrete_dumbbells",
+        unitIndex: 0,
+        animType: "lateral_raises",
+        mannequinPose: { position: [-0.8, 0.12, 2.2], rotationY: 0 },
+        cameraOffset: [2.1, 1.6, 2.3],
+        targetOffset: [0, 1.15, 0],
+        cue: "Lead with elbows up to shoulder height without shrugging traps."
+      },
+      {
+        id: "skullcrushers",
+        name: "Bench Barbell Skullcrushers",
+        setsReps: "3 x 10–12",
+        equipmentId: "concrete_barbells",
+        unitIndex: 4,
+        animType: "skullcrushers",
+        mannequinPose: { position: [0.35, 0.12, -1.35], rotationY: Math.PI / 2 },
+        cameraOffset: [2.2, 1.6, 2.5],
+        targetOffset: [0.1, 0.75, 0],
+        cue: "Keep upper arms angled slightly back to stretch the triceps long head."
+      },
+      {
+        id: "decline_situps",
+        name: "Decline Bench Sit-Ups",
+        setsReps: "3 x 15–20",
+        equipmentId: "decline_situp_bench",
+        animType: "decline_situps",
+        mannequinPose: { position: [-2.2, 0.12, -0.15], rotationY: Math.PI / 2 },
+        cameraOffset: [1.8, 1.5, 2.6],
+        targetOffset: [0, 0.55, 0],
+        cue: "Hook feet under the blue rollers, lower with control, curl ribs to hips."
+      }
+    ]
+  },
+  {
+    id: "pull",
+    label: "Day 2: Pull",
+    subtitle: "Back, Biceps, Rear Delts & Conditioning",
+    accent: "#fbbf24",
+    exercises: [
+      {
+        id: "pullups",
+        name: "Overhead Pull-Ups",
+        setsReps: "4 x 6–10",
+        equipmentId: "multi_station_rig",
+        animType: "pullups",
+        mannequinPose: { position: [-0.3, 0.12, -1.90], rotationY: 0 },
+        cameraOffset: [2.5, 2.1, -2.7],
+        targetOffset: [0, 1.65, 0.2],
+        cue: "Pull chest toward the overhead bar; pause briefly at the top."
+      },
+      {
+        id: "monkey_bar_pulls",
+        name: "Monkey Bar Hanging Pulls",
+        setsReps: "3 x 8–10",
+        equipmentId: "monkey_bars",
+        animType: "monkey_bar_pulls",
+        mannequinPose: { position: [4.6, 0.12, -5.8], rotationY: 0 },
+        cameraOffset: [2.8, 2.0, 3.0],
+        targetOffset: [0, 1.55, 0],
+        cue: "Neutral grip across the overhead rungs; drive elbows down into lats."
+      },
+      {
+        id: "seated_machine_rows",
+        name: "Seated Rower Pulls",
+        setsReps: "4 x 10–12",
+        equipmentId: "seated_rower",
+        animType: "seated_machine_rows",
+        mannequinPose: { position: [1.80, 0.12, 0.39], rotationY: -Math.PI / 2 + 0.25 },
+        cameraOffset: [2.2, 1.5, 2.4],
+        targetOffset: [-0.25, 0.75, 0],
+        cue: "Sit tall on the saddle, feet planted on the pedals, pull the curved yellow bar."
+      },
+      {
+        id: "bent_over_rows",
+        name: "Bent-Over Barbell Rows (Chain Bar)",
+        setsReps: "4 x 8–10",
+        equipmentId: "concrete_barbells",
+        unitIndex: 2,
+        animType: "bent_over_rows",
+        mannequinPose: { position: [-1.0, 0.12, 1.35], rotationY: 0.25 },
+        cameraOffset: [2.4, 1.5, 2.4],
+        targetOffset: [0, 0.85, 0],
+        cue: "Hinge 45° at hips with flat back; row the yellow-chain barbell to ribs."
+      },
+      {
+        id: "rear_delt_flyes",
+        name: "Bent-Over Dumbbell Rear Delt Flyes",
+        setsReps: "3 x 12–15",
+        equipmentId: "concrete_dumbbells",
+        unitIndex: 1,
+        animType: "rear_delt_flyes",
+        mannequinPose: { position: [0.2, 0.12, 0.35], rotationY: 0 },
+        cameraOffset: [2.2, 1.5, 2.3],
+        targetOffset: [0, 0.9, 0],
+        cue: "Hinge at hips; sweep concrete dumbbells wide to target posterior delts."
+      },
+      {
+        id: "hammer_curls",
+        name: "Dumbbell Hammer Curls",
+        setsReps: "3 x 10–12",
+        equipmentId: "concrete_dumbbells",
+        unitIndex: 2,
+        animType: "hammer_curls",
+        mannequinPose: { position: [2.8, 0.12, 2.55], rotationY: 0 },
+        cameraOffset: [2.1, 1.5, 2.2],
+        targetOffset: [0, 1.05, 0],
+        cue: "Neutral palms-in grip; keep elbows pinned at sides to hit biceps & forearms."
+      },
+      {
+        id: "barbell_shrugs",
+        name: "Concrete Barbell Trap Shrugs",
+        setsReps: "3 x 12–15",
+        equipmentId: "concrete_barbells",
+        unitIndex: 5,
+        animType: "barbell_shrugs",
+        mannequinPose: { position: [2.5, 0.0, -3.5], rotationY: 0 },
+        cameraOffset: [2.2, 1.6, 2.3],
+        targetOffset: [0, 1.05, 0],
+        cue: "Pull shoulders straight up toward ears; pause 1 second at the top."
+      },
+      {
+        id: "battle_rope_waves",
+        name: "Battle Rope Alternating Waves",
+        setsReps: "4 x 30s",
+        equipmentId: "battle_rope",
+        animType: "battle_rope_waves",
+        mannequinPose: { position: [6.5, 0.12, 10.50], rotationY: Math.PI },
+        cameraOffset: [2.8, 1.8, 2.8],
+        targetOffset: [0, 0.75, -0.6],
+        cue: "Drop into a half-squat stance and whip alternating waves to the post."
+      },
+      {
+        id: "heavy_bag_combos",
+        name: "Stacked-Tire Heavy Bag Combos",
+        setsReps: "4 x 45s",
+        equipmentId: "tire_heavy_bag_rig",
+        animType: "heavy_bag_combos",
+        mannequinPose: { position: [8.25, 0.12, 8.8], rotationY: -Math.PI / 2 },
+        cameraOffset: [2.3, 1.9, 3.0],
+        targetOffset: [-0.45, 1.35, 0],
+        cue: "Stay light on the balls of your feet; rotate hips into jab-cross-hook."
+      }
+    ]
+  },
+  {
+    id: "legs",
+    label: "Day 3: Legs",
+    subtitle: "Quads, Hamstrings, Calves & Core",
+    accent: "#34d399",
+    exercises: [
+      {
+        id: "squats",
+        name: "Concrete Barbell Squats",
+        setsReps: "4 x 6–8",
+        equipmentId: "concrete_barbells",
+        unitIndex: 3,
+        animType: "squats",
+        mannequinPose: { position: [1.1, 0.12, 2.35], rotationY: -0.35 },
+        cameraOffset: [2.3, 1.7, 2.3],
+        targetOffset: [0, 0.95, 0],
+        cue: "Sit hips back and down below parallel, driving knees out over toes."
+      },
+      {
+        id: "rdls",
+        name: "Jug Barbell RDLs",
+        setsReps: "4 x 8–10",
+        equipmentId: "concrete_barbells",
+        unitIndex: 1,
+        animType: "rdls",
+        mannequinPose: { position: [-2.3, 0.0, 2.95], rotationY: 0.2 },
+        cameraOffset: [2.3, 1.5, 2.3],
+        targetOffset: [0, 0.85, 0],
+        cue: "Soft knee bend; push hips straight back keeping bar close to shins."
+      },
+      {
+        id: "bulgarian_split_squats",
+        name: "Low-Bar Bulgarian Split Squats",
+        setsReps: "3 x 10 / leg",
+        equipmentId: "low_anchor_bar",
+        unitIndex: 1,
+        animType: "bulgarian_split_squats",
+        mannequinPose: { position: [2.95, 0.12, 1.68], rotationY: 0 },
+        cameraOffset: [2.4, 1.6, 2.3],
+        targetOffset: [0, 0.75, -0.25],
+        cue: "Rear foot resting on the blue bar; drop back knee straight down under hips."
+      },
+      {
+        id: "tire_flips",
+        name: "Giant Tractor Tire Flips",
+        setsReps: "4 x 6 flips",
+        equipmentId: "giant_tractor_tire",
+        animType: "tire_flips",
+        mannequinPose: { position: [6.8, 0.0, -0.98], rotationY: Math.PI },
+        cameraOffset: [3.2, 1.8, 3.1],
+        targetOffset: [0, 0.6, -0.5],
+        cue: "Chest tight to the tread, drive with legs and hips, then push over."
+      },
+      {
+        id: "rig_leg_press",
+        name: "Multi-Rig Side Leg Press",
+        setsReps: "3 x 12–15",
+        equipmentId: "multi_station_rig",
+        animType: "rig_leg_press",
+        mannequinPose: { position: [-1.18, 0.12, -1.35], rotationY: Math.PI / 2 },
+        cameraOffset: [-2.4, 1.7, 2.5],
+        targetOffset: [0.35, 1.0, 0],
+        cue: "Press through heels on the twin pedals without locking knees."
+      },
+      {
+        id: "calf_raises",
+        name: "Standing Dumbbell Calf Raises",
+        setsReps: "4 x 15–20",
+        equipmentId: "concrete_dumbbells",
+        unitIndex: 3,
+        animType: "calf_raises",
+        mannequinPose: { position: [-3.9, 0.0, -0.5], rotationY: 0 },
+        cameraOffset: [2.1, 1.4, 2.2],
+        targetOffset: [0, 0.8, 0],
+        cue: "Hold dumbbells at sides; rise high onto balls of feet and control the lower."
+      },
+      {
+        id: "hanging_leg_raises",
+        name: "Monkey Bar Hanging Leg Raises",
+        setsReps: "3 x 12–15",
+        equipmentId: "monkey_bars",
+        animType: "hanging_leg_raises",
+        mannequinPose: { position: [4.6, 0.12, -5.8], rotationY: 0 },
+        cameraOffset: [2.8, 1.9, 3.0],
+        targetOffset: [0, 1.45, 0],
+        cue: "Hang steady without swinging; curl pelvis up to bring legs past 90°."
+      },
+      {
+        id: "oblique_side_bends",
+        name: "Bucket Oblique Side Bends",
+        setsReps: "3 x 12 / side",
+        equipmentId: "diy_bucket_kettlebell",
+        animType: "oblique_side_bends",
+        mannequinPose: { position: [3.75, 0.12, 0.25], rotationY: Math.PI },
+        cameraOffset: [2.2, 1.5, 2.3],
+        targetOffset: [0, 0.95, 0],
+        cue: "Hold concrete bucket at your side; dip laterally and pull upright with obliques."
+      },
+      {
+        id: "air_walker_strides",
+        name: "Air Walker Conditioning Strides",
+        setsReps: "1 x 5 min",
+        equipmentId: "elliptical_air_walker",
+        animType: "air_walker_strides",
+        mannequinPose: { position: [-2.2, 0.12, 2.1], rotationY: 0.35 },
+        cameraOffset: [2.5, 1.6, 2.5],
+        targetOffset: [0, 0.95, 0],
+        cue: "Keep torso tall and glide smoothly with opposite arm-leg rhythm."
+      },
+      {
+        id: "truck_tire_jumps",
+        name: "Truck Tire Box Jumps",
+        setsReps: "3 x 10",
+        equipmentId: "medium_truck_tires",
+        unitIndex: 0,
+        animType: "truck_tire_jumps",
+        mannequinPose: { position: [4.5, 0.0, 2.43], rotationY: Math.PI },
+        cameraOffset: [2.6, 1.6, 2.7],
+        targetOffset: [0, 0.7, -0.4],
+        cue: "Swing arms, explode onto the truck tire rim, land softly in athletic stance."
+      }
+    ]
+  }
+];
+
+
+
+
+const COLOR_MAP = {
+  blue: 0x1d6fe8,
+  yellow: 0xfacc15,
+  grey: 0x8b929a,
+  white: 0xe5e7eb,
+  black: 0x1e2126,
+  dark_brown: 0x3f2e24,
+  red: 0xdc2626,
+};
+
+function makeMat(color, opts = {}) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: opts.roughness ?? 0.65,
+    metalness: opts.metalness ?? 0.15,
+    ...opts,
+  });
+}
+
+function createConcreteTexture(baseHex = "#9aa0a6", speckle = 28) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 2400; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const v = Math.floor(130 + (Math.random() - 0.5) * speckle * 2);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.22)`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  ctx.strokeStyle = "rgba(60, 64, 70, 0.18)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, 254, 254);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createDirtTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#6e5a45";
+  ctx.fillRect(0, 0, 256, 256);
+
+  const palette = ["#5c4a38", "#7d6851", "#526037", "#8e7b63"];
+  for (let i = 0; i < 2600; i++) {
+    ctx.fillStyle = palette[i % palette.length];
+    ctx.globalAlpha = 0.28;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 3);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTireMesh(diameter, height, tireMat, treadMat) {
+  const group = new THREE.Group();
+  const outerR = diameter / 2;
+  const tubeR = Math.min(height * 0.48, outerR * 0.34);
+  const majorR = outerR - tubeR;
+
+  const torus = new THREE.Mesh(
+    new THREE.TorusGeometry(majorR, tubeR, 12, 28),
+    tireMat
+  );
+  torus.rotation.x = Math.PI / 2;
+  torus.scale.set(1, 1, (height * 0.5) / tubeR);
+  torus.position.y = height / 2;
+  torus.castShadow = true;
+  torus.receiveShadow = true;
+  group.add(torus);
+
+  const treadBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(outerR * 0.99, outerR * 0.99, height * 0.62, 24, 1, true),
+    treadMat
+  );
+  treadBand.position.y = height / 2;
+  treadBand.castShadow = true;
+  treadBand.receiveShadow = true;
+  group.add(treadBand);
+
+  const lugCount = diameter > 1.4 ? 18 : 12;
+  const lugGeo = new THREE.BoxGeometry(diameter * 0.09, height * 0.56, diameter * 0.04);
+  for (let i = 0; i < lugCount; i++) {
+    const a = (i / lugCount) * Math.PI * 2;
+    const lug = new THREE.Mesh(lugGeo, treadMat);
+    lug.position.set(
+      Math.cos(a) * (outerR - diameter * 0.006),
+      height / 2,
+      Math.sin(a) * (outerR - diameter * 0.006)
+    );
+    lug.rotation.y = -a + Math.PI / 2;
+    lug.castShadow = true;
+    group.add(lug);
+  }
+
+  return group;
+}
+
+/**
+ * Builds a DIY concrete/jug barbell centered at local X=0, bottom touching Y=0.
+ */
+function createBarbellMesh(variant = "grey", length = 1.5, plateDiameter = 0.28) {
+  const group = new THREE.Group();
+  const r = plateDiameter / 2;
+  const concreteMat = makeMat(
+    variant === "yellow_chain" ? COLOR_MAP.yellow : COLOR_MAP.grey,
+    { roughness: 0.88, metalness: 0.05 }
+  );
+  const yellowPaintMat = makeMat(COLOR_MAP.yellow, { roughness: 0.6, metalness: 0.15 });
+  const whiteJugMat = makeMat(0xf1f5f9, { roughness: 0.45, metalness: 0.05 });
+
+  let shaftColor = 0x525860;
+  if (variant === "red_yellow") shaftColor = COLOR_MAP.red;
+  else if (variant === "yellow_chain") shaftColor = COLOR_MAP.yellow;
+  else if (variant === "blue") shaftColor = COLOR_MAP.blue;
+
+  const shaftMat = makeMat(shaftColor, { roughness: 0.4, metalness: 0.65 });
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, length, 12),
+    shaftMat
+  );
+  shaft.rotation.z = Math.PI / 2;
+  shaft.position.y = r;
+  shaft.castShadow = true;
+  group.add(shaft);
+
+  const plateMat =
+    variant === "red_yellow"
+      ? yellowPaintMat
+      : variant === "white_jug"
+      ? whiteJugMat
+      : concreteMat;
+  const plateW = variant === "white_jug" ? 0.2 : 0.15;
+  const plateGeo = new THREE.CylinderGeometry(r, r, plateW, 18);
+
+  [-1, 1].forEach((side) => {
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.rotation.z = Math.PI / 2;
+    plate.position.set(side * (length * 0.41), r, 0);
+    plate.castShadow = true;
+    plate.receiveShadow = true;
+    group.add(plate);
+
+    const collar = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.48, r * 0.48, 0.05, 12),
+      makeMat(variant === "white_jug" ? COLOR_MAP.blue : 0x4b5563, { roughness: 0.65 })
+    );
+    collar.rotation.z = Math.PI / 2;
+    collar.position.set(side * (length * 0.33), r, 0);
+    group.add(collar);
+
+    if (variant === "white_jug") {
+      // Blue stripe band matching the PRO ANTYUM jug barbell in photo #02
+      const stripe = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.03, 18),
+        makeMat(COLOR_MAP.blue, { roughness: 0.45 })
+      );
+      stripe.rotation.z = Math.PI / 2;
+      stripe.position.set(side * (length * 0.44), r, 0);
+      group.add(stripe);
+    }
+  });
+
+  if (variant === "yellow_chain") {
+    const chainMat = makeMat(0x9ca3af, { roughness: 0.35, metalness: 0.85 });
+    for (let i = 0; i < 6; i++) {
+      const link = new THREE.Mesh(
+        new THREE.TorusGeometry(0.032, 0.008, 6, 10),
+        chainMat
+      );
+      link.position.set(
+        -0.22 + i * 0.035,
+        r - 0.05 - Math.sin((i / 5) * Math.PI) * 0.07,
+        0.03
+      );
+      link.rotation.y = i % 2 === 0 ? 0 : Math.PI / 2;
+      group.add(link);
+    }
+  }
+
+  return group;
+}
+
+function createDumbbellMesh(length = 0.45, diameter = 0.18) {
+  const group = new THREE.Group();
+  const r = diameter / 2;
+  const concreteMat = makeMat(0x888f96, { roughness: 0.9, metalness: 0.04 });
+  const barMat = makeMat(0x374151, { roughness: 0.4, metalness: 0.75 });
+
+  const handle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, length * 0.75, 10),
+    barMat
+  );
+  handle.rotation.z = Math.PI / 2;
+  handle.position.y = r;
+  handle.castShadow = true;
+  group.add(handle);
+
+  const headGeo = new THREE.CylinderGeometry(r, r, length * 0.24, 8);
+  [-1, 1].forEach((side) => {
+    const head = new THREE.Mesh(headGeo, concreteMat);
+    head.rotation.z = Math.PI / 2;
+    head.position.set(side * (length * 0.33), r, 0);
+    head.castShadow = true;
+    head.receiveShadow = true;
+    group.add(head);
+  });
+
+  return group;
+}
+
+function createBucketWeightMesh() {
+  const group = new THREE.Group();
+  const bucketMat = makeMat(COLOR_MAP.white, { roughness: 0.55, metalness: 0.05 });
+  const concreteMat = makeMat(COLOR_MAP.grey, { roughness: 0.9, metalness: 0.05 });
+  const handleMat = makeMat(0x334155, { roughness: 0.35, metalness: 0.8 });
+
+  const bucket = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.155, 0.135, 0.34, 16),
+    bucketMat
+  );
+  bucket.position.y = 0.17;
+  bucket.castShadow = true;
+  bucket.receiveShadow = true;
+  group.add(bucket);
+
+  const fill = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.145, 0.145, 0.03, 16),
+    concreteMat
+  );
+  fill.position.y = 0.335;
+  group.add(fill);
+
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 0.21, 10),
+    handleMat
+  );
+  stem.position.y = 0.43;
+  stem.castShadow = true;
+  group.add(stem);
+
+  const crossbar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 0.28, 10),
+    handleMat
+  );
+  crossbar.rotation.z = Math.PI / 2;
+  crossbar.position.y = 0.53;
+  crossbar.castShadow = true;
+  group.add(crossbar);
+
+  return group;
+}
+
+function buildGymScene(scene) {
+  scene.background = new THREE.Color(0xc9e4f6);
+  scene.fog = new THREE.FogExp2(0xc9e4f6, 0.013);
+
+  const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x6b604f, 0.88);
+  hemiLight.position.set(0, 20, 0);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff7e6, 1.55);
+  sunLight.position.set(14, 24, 14);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 2;
+  sunLight.shadow.camera.far = 70;
+  sunLight.shadow.camera.left = -22;
+  sunLight.shadow.camera.right = 24;
+  sunLight.shadow.camera.top = 16;
+  sunLight.shadow.camera.bottom = -16;
+  sunLight.shadow.bias = -0.0005;
+  scene.add(sunLight);
+
+  const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.35);
+  fillLight.position.set(-14, 8, -10);
+  scene.add(fillLight);
+
+  // Surrounding park grass/earth ground plane
+  const groundMat = makeMat(0x5c7246, { roughness: 0.96, metalness: 0 });
+  const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), groundMat);
+  groundPlane.rotation.x = -Math.PI / 2;
+  groundPlane.position.y = -0.008;
+  groundPlane.receiveShadow = true;
+  scene.add(groundPlane);
+
+  // Shaded dirt clearing around main pad & north fence
+  const earthApron = new THREE.Mesh(
+    new THREE.PlaneGeometry(18.5, 13.5),
+    makeMat(0x6e5d4a, { roughness: 0.95, metalness: 0 })
+  );
+  earthApron.rotation.x = -Math.PI / 2;
+  earthApron.position.set(1.0, -0.003, -1.2);
+  earthApron.receiveShadow = true;
+  scene.add(earthApron);
+
+  const concreteTex = createConcreteTexture();
+  const dirtTex = createDirtTexture();
+
+  for (const zone of GYM_LAYOUT.groundZones) {
+    const [w, h, d] = zone.size;
+    const [x, y, z] = zone.position;
+    const isConcrete = zone.type === "concrete_slab" || zone.type === "walkway_slab";
+
+    const tex = isConcrete ? concreteTex.clone() : dirtTex.clone();
+    tex.needsUpdate = true;
+    tex.repeat.set(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(d / 2)));
+
+    const mat = makeMat(zone.type === "walkway_slab" ? 0xe5e7eb : 0xffffff, {
+      map: tex,
+      roughness: isConcrete ? 0.85 : 0.95,
+      metalness: 0.02,
+    });
+
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y + h / 2, z);
+    mesh.receiveShadow = true;
+    mesh.userData.zoneId = zone.id;
+    scene.add(mesh);
+  }
+
+  addOutdoorContext(scene);
+
+  const equipmentRegistry = {};
+  const interactiveMeshes = [];
+  const dynamicParts = {
+    legPressLever: null,
+    airWalkerArmL: null,
+    airWalkerArmR: null,
+    rowerHandle: null,
+    bucketStatic: null,
+    tractorTirePivot: null,
+    heavyBagActivePivot: null,
+    battleRopeStatic: null,
+    battleRopeDynamicGroup: null,
+    barbellUnits: [],
+    dumbbellUnits: [],
+  };
+
+  function registerEquipment(id, root, unitIndex = null) {
+    root.userData.equipmentId = id;
+    root.userData.unitIndex = unitIndex;
+
+    if (!equipmentRegistry[id]) {
+      equipmentRegistry[id] = { root, units: [] };
+    }
+    if (unitIndex !== null) {
+      equipmentRegistry[id].units[unitIndex] = root;
+    }
+
+    root.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.userData.equipmentId = id;
+        obj.userData.unitIndex = unitIndex;
+        interactiveMeshes.push(obj);
+      }
+    });
+    scene.add(root);
+  }
+
+  const blueMat = makeMat(COLOR_MAP.blue, { roughness: 0.38, metalness: 0.55 });
+  const yellowMat = makeMat(COLOR_MAP.yellow, { roughness: 0.4, metalness: 0.45 });
+  const padDarkMat = makeMat(0x1f2937, { roughness: 0.78, metalness: 0.08 });
+  const steelMat = makeMat(0x9ca3af, { roughness: 0.3, metalness: 0.85 });
+  const brownSteelMat = makeMat(COLOR_MAP.dark_brown, { roughness: 0.65, metalness: 0.55 });
+  const tireMat = makeMat(COLOR_MAP.black, { roughness: 0.88, metalness: 0.05 });
+  const treadMat = makeMat(0x15181c, { roughness: 0.92, metalness: 0.04 });
+
+  for (const item of GYM_LAYOUT.equipment) {
+    // 1. 4-WAY MULTI-STATION TOWER (Pull-Up North / Dip North / Leg Press West / Bench East)
+    if (item.id === "multi_station_rig") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 0.95), makeMat(0x9ca3af, { roughness: 0.9 }));
+      plinth.position.y = 0.035;
+      plinth.receiveShadow = true;
+      root.add(plinth);
+
+      // Tall central blue box column
+      const column = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.28, 0.38), blueMat);
+      column.position.y = 1.18;
+      column.castShadow = true;
+      column.receiveShadow = true;
+      root.add(column);
+
+      // Top yellow cap plate
+      const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.44), yellowMat);
+      topCap.position.y = 2.34;
+      root.add(topCap);
+
+      // Curved overhead pull-up arm extending North (-Z)
+      const pullupArm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.68), blueMat);
+      pullupArm.position.set(0, 2.35, -0.34);
+      pullupArm.rotation.x = 0.18;
+      pullupArm.castShadow = true;
+      root.add(pullupArm);
+
+      const pullupBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.05, 12), blueMat);
+      pullupBar.rotation.z = Math.PI / 2;
+      pullupBar.position.set(0, 2.28, -0.58);
+      pullupBar.castShadow = true;
+      root.add(pullupBar);
+
+      // Parallel dip handles extending North (-Z) at chest height
+      [-0.26, 0.26].forEach((dx) => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.66), blueMat);
+        arm.position.set(dx, 1.32, -0.4);
+        arm.castShadow = true;
+        root.add(arm);
+
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.32, 10), padDarkMat);
+        grip.rotation.x = Math.PI / 2;
+        grip.position.set(dx, 1.32, -0.6);
+        root.add(grip);
+      });
+
+      // West (-X) Yellow Leg Press swing arm + seat/backrest + twin pedals
+      const seatPost = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.08), blueMat);
+      seatPost.position.set(-0.46, 0.72, 0);
+      root.add(seatPost);
+
+      // Twin black foot pedals mounted on West face of column
+      [-0.12, 0.12].forEach((pz) => {
+        const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.14), padDarkMat);
+        pedal.position.set(-0.24, 0.95, pz);
+        pedal.rotation.z = 0.2;
+        root.add(pedal);
+      });
+
+      const leverPivot = new THREE.Group();
+      leverPivot.position.set(-0.22, 1.85, 0);
+
+      const leverArm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.25, 0.07), yellowMat);
+      leverArm.position.set(-0.34, -0.56, 0);
+      leverArm.rotation.z = -0.35;
+      leverArm.castShadow = true;
+      leverPivot.add(leverArm);
+
+      const lpSeat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.34), padDarkMat);
+      lpSeat.position.set(-0.66, -1.06, 0);
+      lpSeat.castShadow = true;
+      leverPivot.add(lpSeat);
+
+      const lpBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.44, 0.34), padDarkMat);
+      lpBack.position.set(-0.84, -0.84, 0);
+      lpBack.rotation.z = -0.22;
+      lpBack.castShadow = true;
+      leverPivot.add(lpBack);
+
+      root.add(leverPivot);
+      dynamicParts.legPressLever = leverPivot;
+
+      // East (+X) Attached Bench + Yellow Barbell Catch Bars (#27, #36)
+      const benchBoard = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.34), padDarkMat);
+      benchBoard.position.set(0.74, 0.48, 0);
+      benchBoard.castShadow = true;
+      benchBoard.receiveShadow = true;
+      root.add(benchBoard);
+
+      const benchLeg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.44, 0.28), blueMat);
+      benchLeg.position.set(1.24, 0.22, 0);
+      benchLeg.castShadow = true;
+      root.add(benchLeg);
+
+      [-0.24, 0.24].forEach((cz) => {
+        const catchArm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.06), yellowMat);
+        catchArm.position.set(0.34, 0.72, cz);
+        root.add(catchArm);
+      });
+
+      // South (+Z) Calf/foot bar
+      const footBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.65, 10), padDarkMat);
+      footBar.rotation.z = Math.PI / 2;
+      footBar.position.set(0, 0.24, 0.35);
+      root.add(footBar);
+
+      registerEquipment(item.id, root);
+    }
+
+    // 2. SEATED ROWING MACHINE (Exact photo #1 & #3 match)
+    else if (item.id === "seated_rower") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+      root.rotation.y = 0.25;
+
+      const plinthMat = makeMat(0x9ca3af, { roughness: 0.9 });
+      // Two concrete anchor plinths
+      [-0.36, 0.32].forEach((px) => {
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.34), plinthMat);
+        plinth.position.set(px, 0.04, 0);
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+        root.add(plinth);
+      });
+
+      // Blue splayed A/X-frame chassis
+      const frontLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.08), blueMat);
+      frontLeg.position.set(-0.20, 0.36, 0);
+      frontLeg.rotation.z = -0.46;
+      frontLeg.castShadow = true;
+      root.add(frontLeg);
+
+      const rearLeg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 0.08), blueMat);
+      rearLeg.position.set(0.18, 0.34, 0);
+      rearLeg.rotation.z = 0.44;
+      rearLeg.castShadow = true;
+      root.add(rearLeg);
+
+      const centerStrut = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.36, 0.07), blueMat);
+      centerStrut.position.set(0.02, 0.38, 0);
+      centerStrut.rotation.z = 0.35;
+      root.add(centerStrut);
+
+      // Yellow 4-bar seat linkage + contoured black saddle
+      const seatLink = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.055, 0.10), yellowMat);
+      seatLink.position.set(0.14, 0.54, 0);
+      seatLink.rotation.z = 0.08;
+      seatLink.castShadow = true;
+      root.add(seatLink);
+
+      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.065, 0.24), padDarkMat);
+      saddle.position.set(0.28, 0.59, 0);
+      saddle.castShadow = true;
+      root.add(saddle);
+
+      // Tall angled yellow handlebar mast + curved U-shaped handlebar + foot pedals
+      const handlePivot = new THREE.Group();
+      handlePivot.position.set(-0.18, 0.24, 0);
+
+      const mast = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.88, 0.075), yellowMat);
+      mast.position.set(-0.12, 0.42, 0);
+      mast.rotation.z = 0.28;
+      mast.castShadow = true;
+      handlePivot.add(mast);
+
+      // Crossbar at top of mast
+      const uCross = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.48, 10), yellowMat);
+      uCross.rotation.x = Math.PI / 2;
+      uCross.position.set(-0.24, 0.82, 0);
+      uCross.castShadow = true;
+      handlePivot.add(uCross);
+
+      // Curved U-grips wrapping back toward rider (+X)
+      [-0.24, 0.24].forEach((gz) => {
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 10), yellowMat);
+        arm.rotation.z = Math.PI / 2;
+        arm.position.set(-0.12, 0.84, gz);
+        arm.rotation.y = gz > 0 ? -0.22 : 0.22;
+        arm.castShadow = true;
+        handlePivot.add(arm);
+      });
+
+      // Twin black cup pedals mounted on lower mast
+      [-0.17, 0.17].forEach((pz) => {
+        const pedalArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), yellowMat);
+        pedalArm.position.set(0.02, 0.12, pz);
+        handlePivot.add(pedalArm);
+
+        const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.07, 0.14), padDarkMat);
+        pedal.position.set(0.06, 0.15, pz);
+        pedal.castShadow = true;
+        handlePivot.add(pedal);
+      });
+
+      root.add(handlePivot);
+      dynamicParts.rowerHandle = handlePivot;
+
+      registerEquipment(item.id, root);
+    }
+
+    // 3. ELLIPTICAL AIR WALKER (Exact photo #05, #07 & #1 background match)
+    else if (item.id === "elliptical_air_walker") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+      root.rotation.y = 0.35;
+
+      const plinthMat = makeMat(0x9ca3af, { roughness: 0.9 });
+      // Two separate concrete plinth blocks (left & right)
+      [-0.32, 0.32].forEach((px) => {
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, 0.38), plinthMat);
+        plinth.position.set(px, 0.04, 0);
+        plinth.castShadow = true;
+        plinth.receiveShadow = true;
+        root.add(plinth);
+
+        // Splayed blue A-frame uprights rising from each concrete block
+        const legF = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.04, 0.065), blueMat);
+        legF.position.set(px, 0.56, 0.08);
+        legF.rotation.x = 0.14;
+        legF.castShadow = true;
+        root.add(legF);
+
+        const legB = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.04, 0.065), blueMat);
+        legB.position.set(px, 0.56, -0.08);
+        legB.rotation.x = -0.14;
+        legB.castShadow = true;
+        root.add(legB);
+      });
+
+      // Top blue axle crossbeam
+      const topAxle = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.075, 0.10), blueMat);
+      topAxle.position.set(0, 1.06, 0);
+      topAxle.castShadow = true;
+      root.add(topAxle);
+
+      const makeSwingArm = (sideX) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(sideX, 1.06, 0);
+
+        // Lower pendulum arm to pedal
+        const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.86, 0.055), yellowMat);
+        lowerArm.position.y = -0.43;
+        lowerArm.castShadow = true;
+        pivot.add(lowerArm);
+
+        // Wide black foot pedal
+        const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.055, 0.34), padDarkMat);
+        pedal.position.set(0, -0.84, 0.04);
+        pedal.castShadow = true;
+        pivot.add(pedal);
+
+        // Upper yellow handle rising straight up above axle & curving gently back
+        const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.48, 0.052), yellowMat);
+        upperArm.position.set(0, 0.24, 0.05);
+        upperArm.rotation.x = 0.2;
+        upperArm.castShadow = true;
+        pivot.add(upperArm);
+
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.24, 10), padDarkMat);
+        grip.position.set(0, 0.52, 0.14);
+        grip.rotation.x = 0.45;
+        grip.castShadow = true;
+        pivot.add(grip);
+
+        return pivot;
+      };
+
+      const armL = makeSwingArm(0.19);
+      const armR = makeSwingArm(-0.19);
+      root.add(armL, armR);
+      dynamicParts.airWalkerArmL = armL;
+      dynamicParts.airWalkerArmR = armR;
+
+      registerEquipment(item.id, root);
+    }
+
+    // 4. DECLINE SIT-UP BENCH WITH 4 BLUE ROLLERS (#05, #02)
+    else if (item.id === "decline_situp_bench") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      const baseRail = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.05, 0.42), blueMat);
+      baseRail.position.y = 0.025;
+      baseRail.castShadow = true;
+      root.add(baseRail);
+
+      const frontPost = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.92, 0.07), blueMat);
+      frontPost.position.set(0.54, 0.47, 0);
+      frontPost.castShadow = true;
+      root.add(frontPost);
+
+      const rearPost = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.32), blueMat);
+      rearPost.position.set(-0.58, 0.12, 0);
+      rearPost.castShadow = true;
+      root.add(rearPost);
+
+      const benchBoard = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.08, 0.36), padDarkMat);
+      benchBoard.position.set(-0.02, 0.36, 0);
+      benchBoard.rotation.z = 0.27;
+      benchBoard.castShadow = true;
+      root.add(benchBoard);
+
+      // 4 Blue foam rollers on the upright end (#05)
+      [
+        [0.62, 0.88],
+        [0.44, 0.78],
+        [0.62, 0.64],
+        [0.44, 0.56],
+      ].forEach(([rx, ry]) => {
+        const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.46, 12), blueMat);
+        roller.rotation.x = Math.PI / 2;
+        roller.position.set(rx, ry, 0);
+        roller.castShadow = true;
+        root.add(roller);
+      });
+
+      registerEquipment(item.id, root);
+    }
+
+    // 5. BLUE UPRIGHT DUAL-PAD LEG/CORE ANCHOR POST (#02 left, #07 far-left)
+    else if (item.id === "upright_leg_post") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.2, 0.09), blueMat);
+      post.position.y = 0.6;
+      post.castShadow = true;
+      root.add(post);
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), blueMat);
+      base.position.y = 0.03;
+      root.add(base);
+
+      [0.45, 0.68].forEach((py) => {
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.48), makeMat(0x1e3a8a, { roughness: 0.7 }));
+        pad.position.set(0.1, py, 0);
+        pad.castShadow = true;
+        root.add(pad);
+      });
+
+      const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 10), blueMat);
+      handleBar.rotation.x = Math.PI / 2;
+      handleBar.position.set(0, 1.18, 0);
+      root.add(handleBar);
+
+      registerEquipment(item.id, root);
+    }
+
+    // 6. TWO LOW BLUE FLOOR PUSH-UP / CORE ANCHOR BARS (#07 right, #08)
+    else if (item.id === "low_anchor_bar") {
+      item.positions.forEach((pos, idx) => {
+        const root = new THREE.Group();
+        root.position.set(...pos);
+        const barH = idx === 0 ? 0.33 : 0.46;
+
+        [-0.38, 0.38].forEach((px) => {
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.42), blueMat);
+          foot.position.set(px, 0.025, 0);
+          foot.castShadow = true;
+          root.add(foot);
+
+          const upright = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.025, 0.025, barH - 0.02, 10),
+            blueMat
+          );
+          upright.position.set(px, barH / 2, 0);
+          upright.castShadow = true;
+          root.add(upright);
+        });
+
+        const bar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.024, 0.024, 0.9, 12),
+          idx === 0 ? blueMat : steelMat
+        );
+        bar.rotation.z = Math.PI / 2;
+        bar.position.y = barH;
+        bar.castShadow = true;
+        root.add(bar);
+
+        registerEquipment(item.id, root, idx);
+      });
+    }
+
+    // 7. DIY BUCKET KETTLEBELL ON CINDER BLOCKS (#05)
+    else if (item.id === "diy_bucket_kettlebell") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      const cinderMat = makeMat(COLOR_MAP.grey, { roughness: 0.92, metalness: 0.03 });
+      [-0.14, 0.14].forEach((cx) => {
+        const block = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.34), cinderMat);
+        block.position.set(cx, 0.07, 0);
+        block.castShadow = true;
+        root.add(block);
+      });
+
+      const bucketGroup = createBucketWeightMesh();
+      bucketGroup.position.y = 0.02;
+      root.add(bucketGroup);
+      dynamicParts.bucketStatic = bucketGroup;
+
+      registerEquipment(item.id, root);
+    }
+
+    // 8. OVERHEAD MONKEY BARS & END LADDERS (#22)
+    else if (item.id === "monkey_bars") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      [-1.55, 1.55].forEach((px) => {
+        [-0.45, 0.45].forEach((pz) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 2.3, 12), blueMat);
+          post.position.set(px, 1.15, pz);
+          post.castShadow = true;
+          root.add(post);
+        });
+
+        // Side climbing rungs on both end frames (#22)
+        [0.45, 0.9, 1.35, 1.8].forEach((ry) => {
+          const endRung = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.9, 8), blueMat);
+          endRung.rotation.x = Math.PI / 2;
+          endRung.position.set(px, ry, 0);
+          root.add(endRung);
+        });
+      });
+
+      [-0.45, 0.45].forEach((pz) => {
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 3.16, 12), blueMat);
+        rail.rotation.z = Math.PI / 2;
+        rail.position.set(0, 2.26, pz);
+        rail.castShadow = true;
+        root.add(rail);
+      });
+
+      for (let i = 0; i < 9; i++) {
+        const rx = -1.2 + i * 0.3;
+        const rung = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.02, 0.02, 0.9, 10),
+          i === 4 ? yellowMat : blueMat
+        );
+        rung.rotation.x = Math.PI / 2;
+        rung.position.set(rx, 2.26, 0);
+        rung.castShadow = true;
+        root.add(rung);
+      }
+
+      // Cinder block sitting on monkey bar slab (#22)
+      const cinder = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.16, 0.18),
+        makeMat(COLOR_MAP.grey, { roughness: 0.92 })
+      );
+      cinder.position.set(0.25, 0.08, 0.32);
+      cinder.castShadow = true;
+      root.add(cinder);
+
+      registerEquipment(item.id, root);
+    }
+
+    // 9. DIY CONCRETE & JUG BARBELLS (6 units)
+    else if (item.id === "concrete_barbells") {
+      const variants = [
+        "red_yellow",
+        "white_jug",
+        "yellow_chain",
+        "blue",
+        "grey",
+        "grey",
+      ];
+      item.positions.forEach((pos, idx) => {
+        const root = new THREE.Group();
+        root.position.set(...pos);
+        const barbell = createBarbellMesh(variants[idx] || "grey", item.size[0], item.size[1]);
+        if (idx === 4) {
+          // Barbell resting on the tower bench catch arms (#27, #36)
+          barbell.rotation.y = Math.PI / 2;
+          barbell.position.y = 0.6;
+        }
+        root.add(barbell);
+        dynamicParts.barbellUnits[idx] = root;
+        registerEquipment(item.id, root, idx);
+      });
+    }
+
+    // 10. DIY CONCRETE DUMBBELLS
+    else if (item.id === "concrete_dumbbells") {
+      item.positions.forEach((pos, idx) => {
+        const root = new THREE.Group();
+        root.position.set(...pos);
+
+        [-0.14, 0.14].forEach((offsetZ, dIdx) => {
+          const db = createDumbbellMesh(item.size[0], item.size[1]);
+          db.position.set(0, 0, offsetZ);
+          db.rotation.y = dIdx === 0 ? 0.12 : -0.1;
+          root.add(db);
+        });
+
+        dynamicParts.dumbbellUnits[idx] = root;
+        registerEquipment(item.id, root, idx);
+      });
+    }
+
+    // 11. GIANT TRACTOR TIRE
+    else if (item.id === "giant_tractor_tire") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      const flipPivot = new THREE.Group();
+      flipPivot.position.set(0, 0, -0.82);
+
+      const tireMesh = createTireMesh(item.size[0], item.size[1], tireMat, treadMat);
+      tireMesh.position.set(0, 0, 0.82);
+      flipPivot.add(tireMesh);
+
+      root.add(flipPivot);
+      dynamicParts.tractorTirePivot = flipPivot;
+      registerEquipment(item.id, root);
+    }
+
+    // 12. MEDIUM TRUCK TIRES (Image 2: 2 flat + 1 leaning down toward the walkway with handles)
+    else if (item.id === "medium_truck_tires") {
+      item.positions.forEach((pos, idx) => {
+        const root = new THREE.Group();
+        root.position.set(...pos);
+        const tire = createTireMesh(item.size[0], item.size[1], tireMat, treadMat);
+        if (idx === 2) {
+          // Leaning downward toward South-West walkway (+Z, -X) resting on Tire 1 rim & dirt
+          tire.position.y = 0.21;
+          tire.rotation.order = "YXZ";
+          tire.rotation.y = -0.55;
+          tire.rotation.x = 0.36; // +X tilts top/front (+Z) downward toward the ground
+          // Two welded side handles matching Image 2
+          [-0.44, 0.44].forEach((hx) => {
+            const handle = new THREE.Mesh(
+              new THREE.BoxGeometry(0.14, 0.04, 0.04),
+              steelMat
+            );
+            handle.position.set(hx, 0.35, 0);
+            tire.add(handle);
+          });
+        }
+        root.add(tire);
+        registerEquipment(item.id, root, idx);
+      });
+    }
+
+    // 13. SMALL TIRES NEAR FENCE (#01, #02)
+    else if (item.id === "small_tires") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      const t1 = createTireMesh(item.size[0], item.size[1], tireMat, treadMat);
+      root.add(t1);
+
+      const t2 = createTireMesh(item.size[0] * 0.94, item.size[1], tireMat, treadMat);
+      t2.position.set(0.32, item.size[1] * 0.85, -0.25);
+      t2.rotation.x = 0.16;
+      root.add(t2);
+
+      registerEquipment(item.id, root);
+    }
+
+    // 14. 4-WAY CROSS-ARM HEAVY BAG POST (#55, #59)
+    else if (item.id === "tire_heavy_bag_rig") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      // Single central dark-brown steel column
+      const centerPost = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.75, 0.11), brownSteelMat);
+      centerPost.position.y = 1.375;
+      centerPost.castShadow = true;
+      root.add(centerPost);
+
+      // 4-way overhead crossarms (+X, -X, +Z, -Z)
+      const armX = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.09, 0.09), brownSteelMat);
+      armX.position.y = 2.66;
+      armX.castShadow = true;
+      root.add(armX);
+
+      const armZ = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 2.05), brownSteelMat);
+      armZ.position.y = 2.66;
+      armZ.castShadow = true;
+      root.add(armZ);
+
+      // 4 diagonal gussets
+      [
+        [0.24, 0, 0, 0.78],
+        [-0.24, 0, 0, -0.78],
+        [0, 0.24, -0.78, 0],
+        [0, -0.24, 0.78, 0],
+      ].forEach(([gx, gz, rx, rz]) => {
+        const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.56, 0.05), brownSteelMat);
+        gusset.position.set(gx, 2.45, gz);
+        gusset.rotation.set(rx, 0, rz);
+        root.add(gusset);
+      });
+
+      const buildTireBag = (bx, bz) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(bx, 2.62, bz);
+
+        for (let c = 0; c < 4; c++) {
+          const ang = (c / 4) * Math.PI * 2 + Math.PI / 4;
+          for (let linkIdx = 0; linkIdx < 6; linkIdx++) {
+            const link = new THREE.Mesh(
+              new THREE.TorusGeometry(0.02, 0.0055, 6, 10),
+              steelMat
+            );
+            const u = linkIdx / 5;
+            link.position.set(Math.cos(ang) * 0.14 * u, -0.06 - u * 0.36, Math.sin(ang) * 0.14 * u);
+            link.rotation.y = ang + (linkIdx % 2 === 0 ? 0 : Math.PI / 2);
+            pivot.add(link);
+          }
+        }
+
+        // 7 stacked tires matching photo #55 & #59
+        for (let tIdx = 0; tIdx < 7; tIdx++) {
+          const bagTire = createTireMesh(0.52, 0.19, tireMat, treadMat);
+          bagTire.position.y = -0.6 - tIdx * 0.185;
+          pivot.add(bagTire);
+        }
+        return pivot;
+      };
+
+      const tireBagEast = buildTireBag(0.88, 0);
+      const tireBagNorth = buildTireBag(0, -0.86);
+      root.add(tireBagEast, tireBagNorth);
+      dynamicParts.heavyBagActivePivot = tireBagEast;
+
+      // Teardrop heavy bag hanging on West (-X) arm (#55, #59)
+      const tearPivot = new THREE.Group();
+      tearPivot.position.set(-0.88, 2.62, 0);
+      for (let i = 0; i < 6; i++) {
+        const link = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0055, 6, 10), steelMat);
+        link.position.y = -0.06 - i * 0.055;
+        link.rotation.y = i % 2 === 0 ? 0 : Math.PI / 2;
+        tearPivot.add(link);
+      }
+      const tearBag = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 14, 12),
+        makeMat(0x18181b, { roughness: 0.45, metalness: 0.15 })
+      );
+      tearBag.scale.set(0.95, 1.45, 0.95);
+      tearBag.position.y = -0.68;
+      tearBag.castShadow = true;
+      tearPivot.add(tearBag);
+      root.add(tearPivot);
+
+      // Speed-bag swivel disc on South (+Z) arm (#55)
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 0.04, 18),
+        makeMat(0x6b7280, { roughness: 0.7 })
+      );
+      disc.position.set(0, 2.48, 0.75);
+      root.add(disc);
+
+      registerEquipment(item.id, root);
+    }
+
+    // 15. BATTLE ROPE COILED AT CENTRAL POST BASE (#55, #59)
+    else if (item.id === "battle_rope") {
+      const root = new THREE.Group();
+      root.position.set(...item.position);
+
+      const staticCoils = new THREE.Group();
+      const ropeMat = makeMat(0x181a1f, { roughness: 0.9, metalness: 0.05 });
+      const endTapeMat = makeMat(COLOR_MAP.red, { roughness: 0.5 });
+
+      for (let i = 0; i < 4; i++) {
+        const torus = new THREE.Mesh(
+          new THREE.TorusGeometry(0.28 + i * 0.045, 0.028, 10, 24),
+          ropeMat
+        );
+        torus.rotation.x = Math.PI / 2;
+        torus.position.set(-0.18 + (i % 2) * 0.36, 0.03 + Math.floor(i / 2) * 0.045, -0.15);
+        torus.castShadow = true;
+        staticCoils.add(torus);
+      }
+
+      root.add(staticCoils);
+      dynamicParts.battleRopeStatic = staticCoils;
+
+      const dynGroup = new THREE.Group();
+      dynGroup.visible = false;
+      const segCount = 24;
+      const makeStrand = (offsetX) => {
+        const spheres = [];
+        for (let i = 0; i <= segCount; i++) {
+          const isGrip = i === segCount;
+          const seg = new THREE.Mesh(
+            new THREE.SphereGeometry(isGrip ? 0.032 : 0.025, 8, 8),
+            isGrip ? endTapeMat : ropeMat
+          );
+          seg.castShadow = true;
+          seg.position.set(offsetX, 0.05, -0.55 + (i / segCount) * 1.65);
+          dynGroup.add(seg);
+          spheres.push(seg);
+        }
+        return spheres;
+      };
+
+      dynGroup.userData.strandL = makeStrand(-0.22);
+      dynGroup.userData.strandR = makeStrand(0.22);
+      root.add(dynGroup);
+      dynamicParts.battleRopeDynamicGroup = dynGroup;
+
+      registerEquipment(item.id, root);
+    }
+  }
+
+  const highlightRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.85, 1.02, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85,
+    })
+  );
+  highlightRing.rotation.x = -Math.PI / 2;
+  highlightRing.visible = false;
+  scene.add(highlightRing);
+
+  return {
+    equipmentRegistry,
+    interactiveMeshes,
+    dynamicParts,
+    highlightRing,
+    setHighlight(equipmentId, unitIndex = null, accentHex = 0x38bdf8) {
+      for (const id of Object.keys(equipmentRegistry)) {
+        equipmentRegistry[id].root.traverse((obj) => {
+          if (obj.isMesh && obj.material && obj.userData._savedEmissive !== undefined) {
+            obj.material.emissive?.setHex(obj.userData._savedEmissive);
+            obj.material.emissiveIntensity = obj.userData._savedEmissiveInt ?? 1;
+          }
+        });
+        equipmentRegistry[id].units.forEach((u) => {
+          u.traverse((obj) => {
+            if (obj.isMesh && obj.material && obj.userData._savedEmissive !== undefined) {
+              obj.material.emissive?.setHex(obj.userData._savedEmissive);
+              obj.material.emissiveIntensity = obj.userData._savedEmissiveInt ?? 1;
+            }
+          });
+        });
+      }
+
+      if (!equipmentId || !equipmentRegistry[equipmentId]) {
+        highlightRing.visible = false;
+        return;
+      }
+
+      const entry = equipmentRegistry[equipmentId];
+      const targetRoot =
+        unitIndex !== null && entry.units[unitIndex] ? entry.units[unitIndex] : entry.root;
+
+      const box = new THREE.Box3().setFromObject(targetRoot);
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+      box.getCenter(center);
+      box.getSize(size);
+
+      const radius = Math.max(0.55, Math.hypot(size.x, size.z) * 0.54);
+      highlightRing.scale.set(radius, radius, 1);
+      highlightRing.position.set(center.x, targetRoot.position.y + 0.015, center.z);
+      highlightRing.material.color.setHex(accentHex);
+      highlightRing.visible = true;
+
+      targetRoot.traverse((obj) => {
+        if (obj.isMesh && obj.material && obj.material.emissive) {
+          if (!obj.userData._matCloned) {
+            obj.material = obj.material.clone();
+            obj.userData._matCloned = true;
+            obj.userData._savedEmissive = obj.material.emissive.getHex();
+            obj.userData._savedEmissiveInt = obj.material.emissiveIntensity;
+          }
+          obj.material.emissive.setHex(accentHex);
+          obj.material.emissiveIntensity = 0.22;
+        }
+      });
+    },
+    resetEquipmentStates() {
+      if (dynamicParts.legPressLever) dynamicParts.legPressLever.rotation.set(0, 0, 0);
+      if (dynamicParts.airWalkerArmL) dynamicParts.airWalkerArmL.rotation.set(0, 0, 0);
+      if (dynamicParts.airWalkerArmR) dynamicParts.airWalkerArmR.rotation.set(0, 0, 0);
+      if (dynamicParts.rowerHandle) dynamicParts.rowerHandle.rotation.set(0, 0, 0);
+      if (dynamicParts.bucketStatic) dynamicParts.bucketStatic.visible = true;
+      if (dynamicParts.tractorTirePivot) dynamicParts.tractorTirePivot.rotation.set(0, 0, 0);
+      if (dynamicParts.heavyBagActivePivot) dynamicParts.heavyBagActivePivot.rotation.set(0, 0, 0);
+      if (dynamicParts.battleRopeStatic) dynamicParts.battleRopeStatic.visible = true;
+      if (dynamicParts.battleRopeDynamicGroup) dynamicParts.battleRopeDynamicGroup.visible = false;
+      dynamicParts.barbellUnits.forEach((u) => {
+        if (u) u.visible = true;
+      });
+      dynamicParts.dumbbellUnits.forEach((u) => {
+        if (u) u.visible = true;
+      });
+    },
+  };
+}
+
+function addOutdoorContext(scene) {
+  // 1. North (-Z) Green-Walled Chain-Link Microfutbol/Basketball Court (#07, #22)
+  const greenWallMat = makeMat(0x1b7a3d, { roughness: 0.78 });
+  const postMat = makeMat(0x64748b, { roughness: 0.5, metalness: 0.6 });
+  const meshMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.35,
+  });
+
+  const courtGroup = new THREE.Group();
+  courtGroup.position.set(0.5, 0, -6.9);
+
+  const greenKneeWall = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.7, 0.22), greenWallMat);
+  greenKneeWall.position.y = 0.35;
+  greenKneeWall.castShadow = true;
+  greenKneeWall.receiveShadow = true;
+  courtGroup.add(greenKneeWall);
+
+  for (let x = -10; x <= 10; x += 2.5) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 4.2, 8), postMat);
+    post.position.set(x, 2.1, 0);
+    post.castShadow = true;
+    courtGroup.add(post);
+  }
+  const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 20.5, 8), postMat);
+  topRail.rotation.z = Math.PI / 2;
+  topRail.position.y = 4.15;
+  courtGroup.add(topRail);
+
+  const wirePanel = new THREE.Mesh(new THREE.PlaneGeometry(20.4, 3.45, 48, 12), meshMat);
+  wirePanel.position.y = 2.42;
+  courtGroup.add(wirePanel);
+
+  // Subtle blue court floor beyond the fence
+  const courtFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(21, 9),
+    makeMat(0x2563eb, { roughness: 0.88 })
+  );
+  courtFloor.rotation.x = -Math.PI / 2;
+  courtFloor.position.set(0, 0.01, -4.6);
+  courtGroup.add(courtFloor);
+  scene.add(courtGroup);
+
+  // 2. Large Park Shade Trees (NW corner, NE forked tree by monkey bars, and behind combat pad)
+  const trunkMat = makeMat(0x5a4636, { roughness: 0.95 });
+  const leafMat = makeMat(0x3f7d3a, { roughness: 0.88 });
+
+  const addTree = (tx, tz, scale = 1, forked = false) => {
+    const tree = new THREE.Group();
+    tree.position.set(tx, 0, tz);
+    tree.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.4, 3.4, 10), trunkMat);
+    trunk.position.y = 1.7;
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    if (forked) {
+      const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.8, 8), trunkMat);
+      fork.position.set(0.45, 2.3, 0.2);
+      fork.rotation.z = -0.32;
+      fork.castShadow = true;
+      tree.add(fork);
+    }
+
+    for (let r = 0; r < 5; r++) {
+      const a = (r / 5) * Math.PI * 2;
+      const root = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, 1.25, 7), trunkMat);
+      root.rotation.z = Math.PI / 2 - 0.15;
+      root.rotation.y = a;
+      root.position.set(Math.cos(a) * 0.56, 0.05, Math.sin(a) * 0.56);
+      tree.add(root);
+    }
+
+    [
+      [0, 4.1, 0, 1.65],
+      [-0.9, 3.55, 0.5, 1.15],
+      [0.95, 3.65, -0.45, 1.2],
+    ].forEach(([cx, cy, cz, rad]) => {
+      const canopy = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), leafMat);
+      canopy.position.set(cx, cy, cz);
+      canopy.castShadow = true;
+      tree.add(canopy);
+    });
+    scene.add(tree);
+  };
+
+  addTree(-4.2, -5.0, 1.05, false); // NW tree
+  addTree(2.4, -4.6, 1.15, true);   // Forked tree between main pad & monkey bars (#07, #12)
+  addTree(9.5, -2.5, 1.0, false);   // Shade tree east of dirt zone
+  addTree(11.6, 10.6, 1.15, false); // Shade tree beyond SE corner of combat pad (#55)
+
+  // 4. Blue cylindrical park trash can + yellow safety rail + planter & INDER sign near combat pad
+  const trashGroup = new THREE.Group();
+  trashGroup.position.set(9.8, 0, 3.6);
+  const binPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 8), makeMat(0x1f2937));
+  binPost.position.y = 0.425;
+  trashGroup.add(binPost);
+  const binBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.55, 14), makeMat(0x1d4ed8));
+  binBody.position.y = 0.62;
+  binBody.castShadow = true;
+  trashGroup.add(binBody);
+  scene.add(trashGroup);
+
+  // Yellow safety rail along eastern terrace (#46, #59)
+  const railGroup = new THREE.Group();
+  railGroup.position.set(11.4, 0, 2.2);
+  railGroup.rotation.y = Math.PI / 2;
+  for (let x = -4; x <= 4; x += 2) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 8), makeMat(COLOR_MAP.yellow));
+    p.position.set(x, 0.475, 0);
+    railGroup.add(p);
+  }
+  const rBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 8.2, 8), makeMat(COLOR_MAP.yellow));
+  rBar.rotation.z = Math.PI / 2;
+  rBar.position.y = 0.92;
+  railGroup.add(rBar);
+  scene.add(railGroup);
+
+  // Yellow flower planter & INDER sign along the combat pad walkway border (Image 3 & #59)
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.36, 12), makeMat(COLOR_MAP.yellow));
+  pot.position.set(3.8, 0.18, 6.4);
+  pot.castShadow = true;
+  scene.add(pot);
+
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 8), makeMat(0x334155));
+  signPost.position.set(3.1, 0.7, 6.2);
+  scene.add(signPost);
+
+  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.25, 0.04), makeMat(0x0284c7));
+  signBoard.position.set(3.1, 1.35, 6.2);
+  scene.add(signBoard);
+}
+
+
+
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const smoothstep = (t) => {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+};
+
+class Mannequin {
+  constructor(scene) {
+    this.root = new THREE.Group();
+    this.pelvis = new THREE.Group();
+    this.torso = new THREE.Group();
+    this.head = new THREE.Group();
+
+    this.shoulderL = new THREE.Group();
+    this.elbowL = new THREE.Group();
+    this.shoulderR = new THREE.Group();
+    this.elbowR = new THREE.Group();
+
+    this.hipL = new THREE.Group();
+    this.kneeL = new THREE.Group();
+    this.ankleL = new THREE.Group();
+    this.hipR = new THREE.Group();
+    this.kneeR = new THREE.Group();
+    this.ankleR = new THREE.Group();
+
+    this._buildBody();
+    this._buildProps();
+
+    this.joints = [
+      this.root,
+      this.pelvis,
+      this.torso,
+      this.head,
+      this.shoulderL,
+      this.elbowL,
+      this.shoulderR,
+      this.elbowR,
+      this.hipL,
+      this.kneeL,
+      this.ankleL,
+      this.hipR,
+      this.kneeR,
+      this.ankleR,
+    ];
+
+    this.resetPose();
+    scene.add(this.root);
+  }
+
+  _buildBody() {
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.45,
+      metalness: 0.15,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: 0x0284c7,
+      roughness: 0.4,
+      metalness: 0.25,
+    });
+    const jointMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.5,
+      metalness: 0.35,
+    });
+    const visorMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.35,
+      roughness: 0.2,
+    });
+
+    const addShadow = (m) => {
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
+
+    // Pelvis
+    this.pelvis.position.set(0, 0.91, 0);
+    this.root.add(this.pelvis);
+
+    const pelvisMesh = addShadow(
+      new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.18), accentMat)
+    );
+    this.pelvis.add(pelvisMesh);
+
+    // Torso (pivoted just above pelvis)
+    this.torso.position.set(0, 0.05, 0);
+    this.pelvis.add(this.torso);
+
+    const waist = addShadow(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.18, 12), bodyMat)
+    );
+    waist.position.y = 0.1;
+    this.torso.add(waist);
+
+    const chest = addShadow(
+      new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.2), accentMat)
+    );
+    chest.position.y = 0.31;
+    this.torso.add(chest);
+
+    // Head & Neck
+    this.head.position.set(0, 0.48, 0);
+    this.torso.add(this.head);
+
+    const neck = addShadow(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 10), jointMat)
+    );
+    neck.position.y = 0.03;
+    this.head.add(neck);
+
+    const skull = addShadow(
+      new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), bodyMat)
+    );
+    skull.position.y = 0.14;
+    this.head.add(skull);
+
+    // Visor indicating forward (+Z) facing direction
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.045, 0.05), visorMat);
+    visor.position.set(0, 0.15, 0.09);
+    this.head.add(visor);
+
+    // Arm builder
+    const buildArm = (shoulder, elbow, sideX) => {
+      shoulder.position.set(sideX, 0.41, 0);
+      this.torso.add(shoulder);
+
+      const sSphere = addShadow(
+        new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), jointMat)
+      );
+      shoulder.add(sSphere);
+
+      const upperArm = addShadow(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.27, 10), bodyMat)
+      );
+      upperArm.position.y = -0.135;
+      shoulder.add(upperArm);
+
+      elbow.position.set(0, -0.27, 0);
+      shoulder.add(elbow);
+
+      const eSphere = addShadow(
+        new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), jointMat)
+      );
+      elbow.add(eSphere);
+
+      const forearm = addShadow(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.25, 10), bodyMat)
+      );
+      forearm.position.y = -0.125;
+      elbow.add(forearm);
+
+      const hand = addShadow(
+        new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), jointMat)
+      );
+      hand.position.y = -0.25;
+      elbow.add(hand);
+    };
+
+    buildArm(this.shoulderL, this.elbowL, 0.21);
+    buildArm(this.shoulderR, this.elbowR, -0.21);
+
+    // Leg builder
+    const buildLeg = (hip, knee, ankle, sideX) => {
+      hip.position.set(sideX, -0.02, 0);
+      this.pelvis.add(hip);
+
+      const hSphere = addShadow(
+        new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 10), jointMat)
+      );
+      hip.add(hSphere);
+
+      const thigh = addShadow(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.046, 0.42, 10), bodyMat)
+      );
+      thigh.position.y = -0.21;
+      hip.add(thigh);
+
+      knee.position.set(0, -0.42, 0);
+      hip.add(knee);
+
+      const kSphere = addShadow(
+        new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 10), jointMat)
+      );
+      knee.add(kSphere);
+
+      const shin = addShadow(
+        new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.034, 0.42, 10), bodyMat)
+      );
+      shin.position.y = -0.21;
+      knee.add(shin);
+
+      ankle.position.set(0, -0.42, 0);
+      knee.add(ankle);
+
+      const foot = addShadow(
+        new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.21), jointMat)
+      );
+      foot.position.set(0, -0.025, 0.055);
+      ankle.add(foot);
+    };
+
+    buildLeg(this.hipL, this.kneeL, this.ankleL, 0.1);
+    buildLeg(this.hipR, this.kneeR, this.ankleR, -0.1);
+  }
+
+  _buildProps() {
+    // Barbell variants attached to mannequin.root so bar remains horizontal & synced
+    this.barbellProps = {
+      red_yellow: createBarbellMesh("red_yellow", 1.5, 0.28),
+      white_jug: createBarbellMesh("white_jug", 1.5, 0.28),
+      yellow_chain: createBarbellMesh("yellow_chain", 1.5, 0.28),
+      blue: createBarbellMesh("blue", 1.5, 0.28),
+      grey: createBarbellMesh("grey", 1.5, 0.28),
+    };
+    Object.values(this.barbellProps).forEach((bb) => {
+      // Shift down by plate radius (0.14) so prop origin sits at shaft center
+      bb.children.forEach((c) => {
+        c.position.y -= 0.14;
+      });
+      bb.visible = false;
+      this.root.add(bb);
+    });
+
+    // Dumbbell props attached directly to hands
+    this.dumbbellL = createDumbbellMesh(0.42, 0.16);
+    this.dumbbellL.children.forEach((c) => (c.position.y -= 0.08));
+    this.dumbbellL.rotation.y = Math.PI / 2;
+    this.dumbbellL.position.set(0, -0.25, 0);
+    this.dumbbellL.visible = false;
+    this.elbowL.add(this.dumbbellL);
+
+    this.dumbbellR = createDumbbellMesh(0.42, 0.16);
+    this.dumbbellR.children.forEach((c) => (c.position.y -= 0.08));
+    this.dumbbellR.rotation.y = Math.PI / 2;
+    this.dumbbellR.position.set(0, -0.25, 0);
+    this.dumbbellR.visible = false;
+    this.elbowR.add(this.dumbbellR);
+
+    // Concrete bucket T-handle prop attached to root for goblet squats
+    this.bucketProp = createBucketWeightMesh();
+    this.bucketProp.visible = false;
+    this.root.add(this.bucketProp);
+  }
+
+  /**
+   * Explicitly zeroes every joint rotation and resets local positions/props
+   * so switching exercises or looping never accumulates limb drift or twist.
+   */
+  resetPose() {
+    for (const j of this.joints) {
+      j.rotation.order = "XYZ";
+      j.rotation.set(0, 0, 0);
+    }
+    this.pelvis.position.set(0, 0.91, 0);
+    this.torso.position.set(0, 0.05, 0);
+    this.head.position.set(0, 0.48, 0);
+    this.shoulderL.position.set(0.21, 0.41, 0);
+    this.shoulderR.position.set(-0.21, 0.41, 0);
+    this.hipL.position.set(0.1, -0.02, 0);
+    this.hipR.position.set(-0.1, -0.02, 0);
+
+    this.hideAllProps();
+  }
+
+  hideAllProps() {
+    Object.values(this.barbellProps).forEach((bb) => {
+      bb.visible = false;
+      bb.position.set(0, 0, 0);
+      bb.rotation.set(0, 0, 0);
+    });
+    this.dumbbellL.visible = false;
+    this.dumbbellR.visible = false;
+    this.bucketProp.visible = false;
+    this.bucketProp.position.set(0, 0, 0);
+    this.bucketProp.rotation.set(0, 0, 0);
+  }
+
+  setSymmetricArms(sx, ex, sz = 0) {
+    this.shoulderL.rotation.set(sx, 0, sz);
+    this.shoulderR.rotation.set(sx, 0, -sz);
+    this.elbowL.rotation.set(ex, 0, 0);
+    this.elbowR.rotation.set(ex, 0, 0);
+  }
+
+  setSymmetricLegs(hx, kx, ax = 0, hz = 0) {
+    this.hipL.rotation.set(hx, 0, hz);
+    this.hipR.rotation.set(hx, 0, -hz);
+    this.kneeL.rotation.set(kx, 0, 0);
+    this.kneeR.rotation.set(kx, 0, 0);
+    this.ankleL.rotation.set(ax, 0, 0);
+    this.ankleR.rotation.set(ax, 0, 0);
+  }
+}
+
+/**
+ * Evaluates the mannequin pose and any synchronized equipment motion for a given exercise.
+ * Always resets all joints first so poses are stateless functions of `phase`.
+ */
+function evaluateExerciseAnimation(
+  exercise,
+  phase,
+  mannequin,
+  sceneContext
+) {
+  mannequin.resetPose();
+  sceneContext.resetEquipmentStates();
+
+  if (!exercise) return;
+
+  const { position, rotationY } = exercise.mannequinPose;
+  mannequin.root.position.set(...position);
+  mannequin.root.rotation.set(0, rotationY, 0);
+
+  const cycle = 0.5 - 0.5 * Math.cos(phase); // smooth 0 -> 1 -> 0
+  const t = ((phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / (Math.PI * 2);
+  const { dynamicParts } = sceneContext;
+
+  switch (exercise.animType) {
+    case "bench_press": {
+      if (dynamicParts.barbellUnits[4]) dynamicParts.barbellUnits[4].visible = false;
+      const bb = mannequin.barbellProps.grey;
+      bb.visible = true;
+
+      // Supine on East tower bench (-X = head toward tower, +X = feet)
+      mannequin.pelvis.position.set(0, 0.56, 0.28);
+      mannequin.pelvis.rotation.x = -Math.PI / 2;
+      mannequin.hipL.rotation.set(-0.1, 0, 0.1);
+      mannequin.hipR.rotation.set(-0.1, 0, -0.1);
+      mannequin.kneeL.rotation.x = 1.48;
+      mannequin.kneeR.rotation.x = 1.48;
+
+      mannequin.shoulderL.rotation.set(lerp(-0.78, -1.57, cycle), 0, lerp(0.32, 0.1, cycle));
+      mannequin.shoulderR.rotation.set(lerp(-0.78, -1.57, cycle), 0, -lerp(0.32, 0.1, cycle));
+      mannequin.elbowL.rotation.x = lerp(-1.62, -0.08, cycle);
+      mannequin.elbowR.rotation.x = lerp(-1.62, -0.08, cycle);
+
+      bb.position.set(0, lerp(0.78, 1.12, cycle), -0.12);
+      break;
+    }
+
+    case "skullcrushers": {
+      if (dynamicParts.barbellUnits[4]) dynamicParts.barbellUnits[4].visible = false;
+      const bb = mannequin.barbellProps.grey;
+      bb.visible = true;
+
+      mannequin.pelvis.position.set(0, 0.56, 0.28);
+      mannequin.pelvis.rotation.x = -Math.PI / 2;
+      mannequin.hipL.rotation.set(-0.1, 0, 0.1);
+      mannequin.hipR.rotation.set(-0.1, 0, -0.1);
+      mannequin.kneeL.rotation.x = 1.48;
+      mannequin.kneeR.rotation.x = 1.48;
+
+      // Upper arms angled slightly back overhead; elbows flex/extend
+      mannequin.setSymmetricArms(-1.92, lerp(-0.12, -1.65, cycle), 0.1);
+      bb.position.set(0, lerp(1.08, 0.72, cycle), lerp(-0.26, -0.38, cycle));
+      break;
+    }
+
+    case "decline_pushups": {
+      // Feet propped on high floor bar (y=0.46 at z=0), hands on concrete pad at z≈+1.30
+      const pitch = lerp(1.60, 1.81, cycle);
+      const legLen = 0.89;
+      mannequin.pelvis.position.set(
+        0,
+        0.46 + legLen * Math.cos(pitch),
+        legLen * Math.sin(pitch)
+      );
+      mannequin.pelvis.rotation.x = pitch;
+      mannequin.head.rotation.x = -0.85;
+      mannequin.setSymmetricArms(
+        lerp(-1.55, -0.75, cycle),
+        lerp(-0.10, -1.52, cycle),
+        0.16
+      );
+      mannequin.ankleL.rotation.x = -1.2;
+      mannequin.ankleR.rotation.x = -1.2;
+      break;
+    }
+
+    case "dips": {
+      // Suspended between dip bars (bar top y = 1.28 above slab)
+      mannequin.pelvis.position.set(0, lerp(1.30, 1.04, cycle), 0);
+      mannequin.torso.rotation.x = lerp(0.1, 0.24, cycle);
+      mannequin.shoulderL.rotation.set(lerp(0.12, 1.05, cycle), 0, 0.14);
+      mannequin.shoulderR.rotation.set(lerp(0.12, 1.05, cycle), 0, -0.14);
+      mannequin.elbowL.rotation.x = lerp(-0.22, -1.55, cycle);
+      mannequin.elbowR.rotation.x = lerp(-0.22, -1.55, cycle);
+      mannequin.setSymmetricLegs(-0.25, 1.15, 0.2);
+      break;
+    }
+
+    case "overhead_press": {
+      if (dynamicParts.barbellUnits[0]) dynamicParts.barbellUnits[0].visible = false;
+      const bb = mannequin.barbellProps.red_yellow;
+      bb.visible = true;
+
+      mannequin.pelvis.position.y = 0.90;
+      mannequin.hipL.rotation.x = -0.1;
+      mannequin.hipR.rotation.x = 0.08;
+      mannequin.kneeL.rotation.x = 0.14;
+      mannequin.kneeR.rotation.x = 0.1;
+      mannequin.torso.rotation.x = lerp(-0.07, 0.02, cycle);
+      mannequin.head.rotation.x = -0.22 * Math.sin(cycle * Math.PI);
+
+      mannequin.setSymmetricArms(
+        lerp(-0.78, -2.95, cycle),
+        lerp(-1.82, -0.08, cycle),
+        0.16
+      );
+      bb.position.set(0, lerp(1.36, 1.88, cycle), lerp(0.22, 0.06, cycle));
+      break;
+    }
+
+    case "low_bar_pushups": {
+      // Plank pivoted around planted toes at local (0, 0.05, 0), hands on bar at z ≈ +1.26, y = 0.33
+      const pitch = lerp(1.16, 1.34, cycle);
+      const legLen = 0.89;
+      mannequin.pelvis.position.set(
+        0,
+        0.05 + legLen * Math.cos(pitch),
+        legLen * Math.sin(pitch)
+      );
+      mannequin.pelvis.rotation.x = pitch;
+      mannequin.head.rotation.x = -0.75;
+      mannequin.setSymmetricArms(
+        lerp(-1.35, -0.5, cycle),
+        lerp(-0.12, -1.55, cycle),
+        0.15
+      );
+      mannequin.ankleL.rotation.x = -1.15;
+      mannequin.ankleR.rotation.x = -1.15;
+      break;
+    }
+
+    case "lateral_raises": {
+      if (dynamicParts.dumbbellUnits[0]) dynamicParts.dumbbellUnits[0].visible = false;
+      mannequin.dumbbellL.visible = true;
+      mannequin.dumbbellR.visible = true;
+
+      mannequin.pelvis.position.y = 0.90;
+      mannequin.setSymmetricLegs(-0.06, 0.12, -0.06, 0.08);
+      mannequin.torso.rotation.x = lerp(0.05, 0.1, cycle);
+
+      mannequin.shoulderL.rotation.set(-0.14, 0, lerp(0.14, 1.44, cycle));
+      mannequin.shoulderR.rotation.set(-0.14, 0, -lerp(0.14, 1.44, cycle));
+      mannequin.elbowL.rotation.x = -0.28;
+      mannequin.elbowR.rotation.x = -0.28;
+      break;
+    }
+
+    case "decline_situps": {
+      // Positioned on sloped bench; +Z points toward elevated foot rollers
+      mannequin.pelvis.position.set(0, 0.42, -0.08);
+      mannequin.setSymmetricLegs(-1.35, 1.42, 0.15);
+      mannequin.torso.rotation.x = lerp(-1.82, -0.58, cycle);
+      mannequin.head.rotation.x = lerp(0.25, 0.42, cycle);
+      mannequin.setSymmetricArms(-2.25, -1.95, 0.25);
+      break;
+    }
+
+    case "pullups": {
+      // Hands stay fixed at overhead bar y = 2.26
+      mannequin.pelvis.position.set(0, lerp(1.26, 1.72, cycle), 0);
+      mannequin.torso.rotation.x = lerp(0.05, 0.15, cycle);
+      mannequin.head.rotation.x = -0.15;
+      mannequin.setSymmetricArms(
+        lerp(-3.04, -1.18, cycle),
+        lerp(-0.08, -2.02, cycle),
+        0.22
+      );
+      mannequin.setSymmetricLegs(-0.08, 0.58, 0.1);
+      break;
+    }
+
+    case "monkey_bar_pulls": {
+      mannequin.pelvis.position.set(
+        Math.sin(phase * 0.5) * 0.06,
+        lerp(1.26, 1.70, cycle),
+        0
+      );
+      mannequin.torso.rotation.set(0.08, Math.sin(phase * 0.5) * 0.16, 0);
+      mannequin.setSymmetricArms(
+        lerp(-3.02, -1.25, cycle),
+        lerp(-0.08, -1.95, cycle),
+        0.16
+      );
+      mannequin.setSymmetricLegs(-0.12, 0.72, 0.15);
+      break;
+    }
+
+    case "bent_over_rows": {
+      if (dynamicParts.barbellUnits[2]) dynamicParts.barbellUnits[2].visible = false;
+      const bb = mannequin.barbellProps.yellow_chain;
+      bb.visible = true;
+
+      mannequin.pelvis.position.y = 0.85;
+      mannequin.setSymmetricLegs(-0.46, 0.56, -0.1, 0.06);
+      mannequin.torso.rotation.x = 0.94;
+      mannequin.head.rotation.x = -0.45;
+
+      mannequin.setSymmetricArms(
+        lerp(-0.98, -0.25, cycle),
+        lerp(-0.08, -1.58, cycle),
+        0.08
+      );
+      bb.position.set(0, lerp(0.55, 0.84, cycle), lerp(0.38, 0.30, cycle));
+      break;
+    }
+
+    case "rear_delt_flyes": {
+      if (dynamicParts.dumbbellUnits[1]) dynamicParts.dumbbellUnits[1].visible = false;
+      mannequin.dumbbellL.visible = true;
+      mannequin.dumbbellR.visible = true;
+
+      mannequin.pelvis.position.y = 0.85;
+      mannequin.setSymmetricLegs(-0.46, 0.56, -0.1, 0.06);
+      mannequin.torso.rotation.x = 1.04;
+      mannequin.head.rotation.x = -0.45;
+
+      mannequin.shoulderL.rotation.set(-1.02, 0, lerp(0.08, 1.38, cycle));
+      mannequin.shoulderR.rotation.set(-1.02, 0, -lerp(0.08, 1.38, cycle));
+      mannequin.elbowL.rotation.x = -0.35;
+      mannequin.elbowR.rotation.x = -0.35;
+      break;
+    }
+
+    case "hammer_curls": {
+      if (dynamicParts.dumbbellUnits[2]) dynamicParts.dumbbellUnits[2].visible = false;
+      mannequin.dumbbellL.visible = true;
+      mannequin.dumbbellR.visible = true;
+
+      mannequin.pelvis.position.y = 0.90;
+      mannequin.setSymmetricLegs(-0.06, 0.12, -0.06, 0.08);
+      mannequin.torso.rotation.x = 0.03;
+
+      const curlL = 0.5 - 0.5 * Math.cos(phase);
+      const curlR = 0.5 + 0.5 * Math.cos(phase);
+      mannequin.shoulderL.rotation.set(-0.08 - curlL * 0.12, 0, 0.05);
+      mannequin.elbowL.rotation.x = lerp(-0.14, -2.18, curlL);
+      mannequin.shoulderR.rotation.set(-0.08 - curlR * 0.12, 0, -0.05);
+      mannequin.elbowR.rotation.x = lerp(-0.14, -2.18, curlR);
+      break;
+    }
+
+    case "barbell_shrugs": {
+      if (dynamicParts.barbellUnits[5]) dynamicParts.barbellUnits[5].visible = false;
+      const bb = mannequin.barbellProps.grey;
+      bb.visible = true;
+
+      mannequin.pelvis.position.y = 0.90;
+      mannequin.setSymmetricLegs(-0.06, 0.12, -0.06, 0.07);
+      mannequin.torso.rotation.x = 0.06;
+      const lift = cycle * 0.075;
+      mannequin.shoulderL.position.y = 0.41 + lift;
+      mannequin.shoulderR.position.y = 0.41 + lift;
+      mannequin.setSymmetricArms(-0.12, -0.1, 0.05);
+      bb.position.set(0, 0.78 + lift, 0.12);
+      break;
+    }
+
+    case "seated_machine_rows": {
+      mannequin.pelvis.position.set(0, 0.67, 0);
+      mannequin.torso.rotation.x = lerp(0.16, -0.14, cycle);
+      mannequin.setSymmetricLegs(-1.92, 1.92, -0.25, 0.15);
+      mannequin.setSymmetricArms(
+        lerp(-1.35, -0.42, cycle),
+        lerp(-0.15, -1.48, cycle),
+        0.16
+      );
+      if (dynamicParts.rowerHandle) {
+        dynamicParts.rowerHandle.rotation.z = -cycle * 0.32;
+      }
+      break;
+    }
+
+    case "battle_rope_waves": {
+      if (dynamicParts.battleRopeStatic) dynamicParts.battleRopeStatic.visible = false;
+      const dynRope = dynamicParts.battleRopeDynamicGroup;
+      if (dynRope) dynRope.visible = true;
+
+      mannequin.pelvis.position.y = 0.78;
+      mannequin.setSymmetricLegs(-0.52, 0.88, -0.34, 0.1);
+      mannequin.torso.rotation.x = 0.38;
+      mannequin.head.rotation.x = -0.22;
+
+      const wavePhase = phase * 2.2;
+      const wL = Math.sin(wavePhase);
+      const wR = -wL;
+
+      mannequin.shoulderL.rotation.set(-0.82 - wL * 0.48, 0, 0.06);
+      mannequin.elbowL.rotation.x = -0.95 + wL * 0.22;
+
+      mannequin.shoulderR.rotation.set(-0.82 - wR * 0.48, 0, -0.06);
+      mannequin.elbowR.rotation.x = -0.95 + wR * 0.22;
+
+      // Animate traveling sinusoidal wave along both battle rope strands
+      if (dynRope) {
+        const updateStrand = (spheres, offsetSign) => {
+          const n = spheres.length - 1;
+          for (let i = 0; i <= n; i++) {
+            const u = i / n; // 0 = anchor (-0.50), 1 = mannequin hands (+1.05)
+            const env = Math.sin(u * Math.PI * 0.85);
+            const handY = 0.82 + offsetSign * 0.18;
+            const baseY = lerp(0.05, handY, u);
+            const waveY =
+              Math.sin(wavePhase - (1 - u) * 7.5 + (offsetSign < 0 ? Math.PI : 0)) *
+              0.24 *
+              env;
+            spheres[i].position.y = Math.max(0.03, baseY + waveY);
+          }
+        };
+        updateStrand(dynRope.userData.strandL, wL);
+        updateStrand(dynRope.userData.strandR, wR);
+      }
+      break;
+    }
+
+    case "heavy_bag_combos": {
+      // Footwork bounce & jab-cross-hook combo
+      const bounce = Math.abs(Math.sin(phase * 2)) * 0.025;
+      mannequin.pelvis.position.y = 0.86 + bounce;
+      mannequin.hipL.rotation.set(-0.28, 0, 0.06);
+      mannequin.hipR.rotation.set(0.18, 0, -0.06);
+      mannequin.kneeL.rotation.x = 0.36;
+      mannequin.kneeR.rotation.x = 0.24;
+
+      // Alternating jab (L) and cross (R) bursts
+      const jab = Math.pow(Math.max(0, Math.sin(phase * 2)), 3);
+      const cross = Math.pow(Math.max(0, -Math.sin(phase * 2)), 3);
+      const twist = (jab - cross) * 0.32;
+
+      mannequin.torso.rotation.set(0.14, -twist, 0);
+      mannequin.head.rotation.y = twist * 0.8;
+
+      mannequin.shoulderL.rotation.set(lerp(-0.95, -1.58, jab), 0, 0.08);
+      mannequin.elbowL.rotation.x = lerp(-1.85, -0.1, jab);
+
+      mannequin.shoulderR.rotation.set(lerp(-0.95, -1.58, cross), 0, -0.08);
+      mannequin.elbowR.rotation.x = lerp(-1.85, -0.1, cross);
+
+      if (dynamicParts.heavyBagActivePivot) {
+        const impact = Math.max(jab, cross);
+        dynamicParts.heavyBagActivePivot.rotation.z =
+          -0.05 - impact * 0.16 - Math.sin(phase * 2) * 0.04;
+      }
+      break;
+    }
+
+    case "squats": {
+      if (dynamicParts.barbellUnits[3]) dynamicParts.barbellUnits[3].visible = false;
+      const bb = mannequin.barbellProps.blue;
+      bb.visible = true;
+
+      mannequin.pelvis.position.y = lerp(0.90, 0.53, cycle);
+      mannequin.setSymmetricLegs(
+        lerp(-0.08, -1.38, cycle),
+        lerp(0.14, 1.98, cycle),
+        lerp(-0.06, -0.58, cycle),
+        0.09
+      );
+      mannequin.torso.rotation.x = lerp(0.08, 0.44, cycle);
+      mannequin.head.rotation.x = lerp(0, -0.25, cycle);
+      mannequin.setSymmetricArms(-0.52, -1.95, 0.42);
+
+      const torsoAng = mannequin.torso.rotation.x;
+      bb.position.set(
+        0,
+        mannequin.pelvis.position.y + 0.43 * Math.cos(torsoAng),
+        0.43 * Math.sin(torsoAng) - 0.1
+      );
+      break;
+    }
+
+    case "rdls": {
+      if (dynamicParts.barbellUnits[1]) dynamicParts.barbellUnits[1].visible = false;
+      const bb = mannequin.barbellProps.white_jug;
+      bb.visible = true;
+
+      mannequin.pelvis.position.y = lerp(0.90, 0.81, cycle);
+      mannequin.setSymmetricLegs(
+        lerp(-0.06, -0.66, cycle),
+        lerp(0.12, 0.34, cycle),
+        lerp(-0.06, -0.05, cycle),
+        0.04
+      );
+      const torsoPitch = lerp(0.06, 1.18, cycle);
+      mannequin.torso.rotation.x = torsoPitch;
+      mannequin.head.rotation.x = -torsoPitch * 0.4;
+
+      // Arms hang vertically downward from shoulders regardless of torso pitch
+      mannequin.setSymmetricArms(-torsoPitch - 0.05, -0.08, 0.04);
+
+      const shY = mannequin.pelvis.position.y + 0.05 + 0.41 * Math.cos(torsoPitch);
+      const shZ = 0.41 * Math.sin(torsoPitch);
+      bb.position.set(0, shY - 0.50, shZ + 0.04);
+      break;
+    }
+
+    case "tire_flips": {
+      // 0..0.24 crouch & grip | 0.24..0.64 drive & lift tire | 0.64..0.80 peak push | 0.80..1.00 smooth reset
+      let lift = 0;
+      let crouch = 0;
+      if (t < 0.24) {
+        crouch = smoothstep(t / 0.24);
+      } else if (t < 0.64) {
+        const u = smoothstep((t - 0.24) / 0.4);
+        crouch = 1 - u * 0.85;
+        lift = u;
+      } else if (t < 0.78) {
+        crouch = 0.15;
+        lift = 1;
+      } else {
+        const u = smoothstep((t - 0.78) / 0.22);
+        crouch = 0.15 * (1 - u);
+        lift = 1 - u;
+      }
+
+      mannequin.pelvis.position.set(0, lerp(0.90, 0.56, crouch), lift * 0.25);
+      mannequin.setSymmetricLegs(
+        lerp(-0.1, -1.25, crouch),
+        lerp(0.18, 1.78, crouch),
+        lerp(-0.08, -0.5, crouch),
+        0.12
+      );
+      mannequin.torso.rotation.x = lerp(0.15, 0.92, crouch) + lift * 0.15;
+      mannequin.setSymmetricArms(
+        lerp(-0.55, -1.55, lift) - crouch * 0.55,
+        lerp(-0.35, -0.25, lift),
+        0.15
+      );
+
+      if (dynamicParts.tractorTirePivot) {
+        dynamicParts.tractorTirePivot.rotation.x = -lift * 1.25;
+      }
+      break;
+    }
+
+    case "bucket_goblet_squats": {
+      if (dynamicParts.bucketStatic) dynamicParts.bucketStatic.visible = false;
+      mannequin.bucketProp.visible = true;
+
+      mannequin.pelvis.position.y = lerp(0.90, 0.52, cycle);
+      mannequin.setSymmetricLegs(
+        lerp(-0.08, -1.38, cycle),
+        lerp(0.14, 1.98, cycle),
+        lerp(-0.06, -0.58, cycle),
+        0.14
+      );
+      mannequin.torso.rotation.x = lerp(0.05, 0.26, cycle);
+      mannequin.setSymmetricArms(-0.62, -1.58, 0.08);
+      mannequin.bucketProp.position.set(
+        0,
+        mannequin.pelvis.position.y + 0.08,
+        0.27
+      );
+      break;
+    }
+
+    case "rig_leg_press": {
+      // Seated on West (-X) leg press swing arm pushing twin column pedals
+      const swingOut = cycle * 0.28;
+      mannequin.pelvis.position.set(0, 0.88 + cycle * 0.12, -cycle * 0.18);
+      mannequin.torso.rotation.x = -0.24;
+      mannequin.setSymmetricArms(-0.35, -0.45, 0.18);
+
+      mannequin.setSymmetricLegs(
+        lerp(-1.45, -1.22, cycle),
+        lerp(1.42, 0.26, cycle),
+        lerp(-0.15, 0.1, cycle),
+        0.06
+      );
+
+      if (dynamicParts.legPressLever) {
+        dynamicParts.legPressLever.rotation.z = -swingOut;
+      }
+      break;
+    }
+
+    case "air_walker_strides": {
+      const s = Math.sin(phase);
+      mannequin.pelvis.position.y = 1.09 + Math.abs(s) * 0.02;
+      mannequin.torso.rotation.x = 0.05;
+
+      mannequin.hipL.rotation.x = -s * 0.44;
+      mannequin.kneeL.rotation.x = 0.16 + Math.max(0, s) * 0.18;
+      mannequin.hipR.rotation.x = s * 0.44;
+      mannequin.kneeR.rotation.x = 0.16 + Math.max(0, -s) * 0.18;
+
+      mannequin.shoulderL.rotation.set(-0.22 + s * 0.35, 0, 0.02);
+      mannequin.elbowL.rotation.x = -2.05;
+      mannequin.shoulderR.rotation.set(-0.22 - s * 0.35, 0, -0.02);
+      mannequin.elbowR.rotation.x = -2.05;
+
+      if (dynamicParts.airWalkerArmL) {
+        dynamicParts.airWalkerArmL.rotation.x = -s * 0.38;
+      }
+      if (dynamicParts.airWalkerArmR) {
+        dynamicParts.airWalkerArmR.rotation.x = s * 0.38;
+      }
+      break;
+    }
+
+    case "bulgarian_split_squats": {
+      // Right foot propped behind (-Z) onto high blue bar; left leg forward
+      mannequin.pelvis.position.set(0, lerp(0.88, 0.54, cycle), 0.12);
+      mannequin.torso.rotation.x = lerp(0.08, 0.25, cycle);
+
+      mannequin.hipL.rotation.set(lerp(-0.22, -1.32, cycle), 0, 0.06);
+      mannequin.kneeL.rotation.x = lerp(0.28, 1.58, cycle);
+      mannequin.ankleL.rotation.x = lerp(-0.06, -0.26, cycle);
+
+      mannequin.hipR.rotation.set(lerp(0.45, 0.78, cycle), 0, -0.06);
+      mannequin.kneeR.rotation.x = lerp(0.78, 1.28, cycle);
+      mannequin.ankleR.rotation.x = 0.25;
+
+      mannequin.setSymmetricArms(-0.45, -1.25, 0.08);
+      break;
+    }
+
+    case "calf_raises": {
+      if (dynamicParts.dumbbellUnits[3]) dynamicParts.dumbbellUnits[3].visible = false;
+      mannequin.dumbbellL.visible = true;
+      mannequin.dumbbellR.visible = true;
+
+      mannequin.pelvis.position.y = 0.90 + cycle * 0.095;
+      mannequin.setSymmetricLegs(-0.04, 0.08, cycle * 0.45, 0.06);
+      mannequin.torso.rotation.x = 0.04;
+      mannequin.setSymmetricArms(-0.05, -0.1, 0.08);
+      break;
+    }
+
+    case "hanging_leg_raises": {
+      mannequin.pelvis.position.set(0, 1.26, 0);
+      mannequin.pelvis.rotation.x = lerp(0, -0.22, cycle);
+      mannequin.torso.rotation.x = lerp(0.04, 0.18, cycle);
+      mannequin.setSymmetricArms(-3.02, -0.08, 0.16);
+      mannequin.setSymmetricLegs(
+        lerp(-0.08, -1.78, cycle),
+        lerp(0.12, 0.28, cycle),
+        0.15
+      );
+      break;
+    }
+
+    case "oblique_side_bends": {
+      if (dynamicParts.bucketStatic) dynamicParts.bucketStatic.visible = false;
+      mannequin.bucketProp.visible = true;
+
+      const bend = Math.sin(phase);
+      mannequin.pelvis.position.y = 0.90;
+      mannequin.setSymmetricLegs(-0.05, 0.1, -0.05, 0.09);
+      mannequin.torso.rotation.z = bend * 0.36;
+
+      // Left hand on hip, right hand holding concrete bucket
+      mannequin.shoulderL.rotation.set(-0.05, 0, 0.48);
+      mannequin.elbowL.rotation.x = -1.35;
+      mannequin.shoulderR.rotation.set(-0.06, 0, -0.12 - bend * 0.2);
+      mannequin.elbowR.rotation.x = -0.08;
+
+      mannequin.bucketProp.position.set(
+        -0.34 - bend * 0.12,
+        0.34 - Math.max(0, -bend) * 0.1,
+        0.04
+      );
+      break;
+    }
+
+    case "truck_tire_jumps": {
+      // Jump from z=0 up onto tire top (y=+0.35, z=+0.88) and step back down
+      let py = 0.90;
+      let pz = 0;
+      let crouch = 0;
+      let armSwing = 0;
+
+      if (t < 0.2) {
+        crouch = smoothstep(t / 0.2);
+        py = lerp(0.90, 0.68, crouch);
+        armSwing = crouch * 0.75;
+      } else if (t < 0.5) {
+        const u = (t - 0.2) / 0.3;
+        const arc = Math.sin(u * Math.PI);
+        pz = lerp(0, 0.88, smoothstep(u));
+        py = lerp(0.68, 1.25, u) + arc * 0.45;
+        crouch = (1 - u) * 0.45;
+        armSwing = lerp(0.75, -1.65, smoothstep(u));
+      } else if (t < 0.72) {
+        const u = smoothstep((t - 0.5) / 0.22);
+        pz = 0.88;
+        py = lerp(1.12, 1.25, u);
+        crouch = (1 - u) * 0.4;
+        armSwing = lerp(-1.2, -0.2, u);
+      } else {
+        const u = smoothstep((t - 0.72) / 0.28);
+        pz = lerp(0.88, 0, u);
+        py = lerp(1.25, 0.90, u) + Math.sin(u * Math.PI) * 0.14;
+        armSwing = -0.2 * (1 - u);
+      }
+
+      mannequin.pelvis.position.set(0, py, pz);
+      mannequin.setSymmetricLegs(
+        lerp(-0.08, -1.05, crouch),
+        lerp(0.14, 1.48, crouch),
+        lerp(-0.06, -0.4, crouch),
+        0.08
+      );
+      mannequin.torso.rotation.x = lerp(0.06, 0.42, crouch);
+      mannequin.setSymmetricArms(armSwing, -0.45, 0.08);
+      break;
+    }
+
+    default:
+      break;
+  }
+}
+
+
+
+
+
+
+
+// --- Renderer, Scene, Camera, Controls ---
+const container = document.getElementById("canvas-container");
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(
+  48,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  140
+);
+const OVERVIEW_POS = new THREE.Vector3(14.5, 11.8, 17.5);
+const OVERVIEW_TARGET = new THREE.Vector3(1.8, 0.4, 2.2);
+camera.position.copy(OVERVIEW_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.485;
+controls.minDistance = 1.5;
+controls.maxDistance = 40;
+controls.target.copy(OVERVIEW_TARGET);
+controls.update();
+
+// --- Build 3D Gym & Mannequin ---
+const sceneContext = buildGymScene(scene);
+const mannequin = new Mannequin(scene);
+
+// Equipment lookup helper
+const equipmentNameMap = new Map(
+  GYM_LAYOUT.equipment.map((e) => [e.id, e.name])
+);
+
+// --- State ---
+let activeDayIndex = 0;
+let activeExercise = null;
+let isPlaying = true;
+let speedMultiplier = 1.0;
+let animPhase = 0;
+let lastTime = performance.now();
+
+// Smooth camera tween state
+const camTween = {
+  active: false,
+  elapsed: 0,
+  duration: 0.85,
+  startPos: new THREE.Vector3(),
+  endPos: new THREE.Vector3(),
+  startTarget: new THREE.Vector3(),
+  endTarget: new THREE.Vector3(),
+};
+
+// Cancel auto-camera transition immediately if user interacts with OrbitControls
+controls.addEventListener("start", () => {
+  camTween.active = false;
+});
+
+function startCameraTween(endPos, endTarget) {
+  camTween.startPos.copy(camera.position);
+  camTween.endPos.copy(endPos);
+  camTween.startTarget.copy(controls.target);
+  camTween.endTarget.copy(endTarget);
+  camTween.elapsed = 0;
+  camTween.active = true;
+}
+
+const STORAGE_DONE_KEY = "outdoor_gym_ppl_done_v1";
+let completedIds = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_DONE_KEY) || "[]");
+  if (Array.isArray(saved)) completedIds = new Set(saved);
+} catch {}
+
+function saveCompleted() {
+  try {
+    localStorage.setItem(STORAGE_DONE_KEY, JSON.stringify([...completedIds]));
+  } catch {}
+}
+
+// --- UI Elements ---
+const sidePanel = document.getElementById("side-panel");
+const showPanelBtn = document.getElementById("show-panel-btn");
+const hidePanelBtn = document.getElementById("hide-panel-btn");
+const resetViewBtn = document.getElementById("reset-view-btn");
+const clearDoneBtn = document.getElementById("clear-done-btn");
+const dayTabsEl = document.getElementById("day-tabs");
+const dayMetaEl = document.getElementById("day-meta");
+const exerciseListEl = document.getElementById("exercise-list");
+
+const activeBadgeEl = document.getElementById("active-badge");
+const activeTitleEl = document.getElementById("active-title");
+const activeCueEl = document.getElementById("active-cue");
+const playPauseBtn = document.getElementById("play-pause-btn");
+const speedSlider = document.getElementById("speed-slider");
+const speedValueEl = document.getElementById("speed-value");
+
+function renderTabs() {
+  dayTabsEl.innerHTML = "";
+  WORKOUT_DAYS.forEach((day, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "day-tab" + (idx === activeDayIndex ? " active" : "");
+    btn.textContent = day.label.replace("Day ", "D");
+    btn.title = day.label;
+    if (idx === activeDayIndex) {
+      btn.style.background = day.accent;
+    }
+    btn.addEventListener("click", () => {
+      activeDayIndex = idx;
+      document.documentElement.style.setProperty("--accent", day.accent);
+      renderTabs();
+      renderExercises();
+    });
+    dayTabsEl.appendChild(btn);
+  });
+}
+
+function renderExercises() {
+  const day = WORKOUT_DAYS[activeDayIndex];
+  const doneCount = day.exercises.filter((e) => completedIds.has(e.id)).length;
+  dayMetaEl.textContent = `${day.label} — ${day.subtitle} (${doneCount}/${day.exercises.length} done)`;
+  exerciseListEl.innerHTML = "";
+
+  day.exercises.forEach((ex) => {
+    const isDone = completedIds.has(ex.id);
+    const card = document.createElement("div");
+    card.role = "button";
+    card.tabIndex = 0;
+    card.className =
+      "exercise-card" +
+      (activeExercise?.id === ex.id ? " active" : "") +
+      (isDone ? " completed" : "");
+
+    const equipLabel = equipmentNameMap.get(ex.equipmentId) || ex.equipmentId;
+
+    const doneBtn = document.createElement("button");
+    doneBtn.type = "button";
+    doneBtn.className = "done-toggle";
+    doneBtn.title = isDone ? "Mark not done" : "Mark completed";
+    doneBtn.textContent = isDone ? "✓" : "";
+    doneBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (completedIds.has(ex.id)) completedIds.delete(ex.id);
+      else completedIds.add(ex.id);
+      saveCompleted();
+      renderExercises();
+    });
+
+    const body = document.createElement("div");
+    body.className = "exercise-body";
+    body.innerHTML = `
+      <div class="exercise-top">
+        <span class="exercise-name">${ex.name}</span>
+        <span class="exercise-sets">${ex.setsReps}</span>
+      </div>
+      <div class="exercise-equip">${equipLabel}</div>
+    `;
+
+    card.appendChild(doneBtn);
+    card.appendChild(body);
+    card.addEventListener("click", () => selectExercise(ex, day));
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectExercise(ex, day);
+      }
+    });
+    exerciseListEl.appendChild(card);
+  });
+}
+
+function selectExercise(ex, dayOverride = null) {
+  const day =
+    dayOverride ||
+    WORKOUT_DAYS.find((d) => d.exercises.some((e) => e.id === ex.id)) ||
+    WORKOUT_DAYS[activeDayIndex];
+
+  const dayIdx = WORKOUT_DAYS.indexOf(day);
+  if (dayIdx !== -1 && dayIdx !== activeDayIndex) {
+    activeDayIndex = dayIdx;
+  }
+
+  document.documentElement.style.setProperty("--accent", day.accent);
+
+  // Reset joint rotations & equipment states cleanly before starting new movement
+  mannequin.resetPose();
+  sceneContext.resetEquipmentStates();
+
+  activeExercise = ex;
+  animPhase = 0;
+
+  // Evaluate pose immediately at phase=0 so mannequin snaps cleanly to station
+  evaluateExerciseAnimation(activeExercise, animPhase, mannequin, sceneContext);
+
+  // Highlight equipment
+  const accentHex = new THREE.Color(day.accent).getHex();
+  sceneContext.setHighlight(ex.equipmentId, ex.unitIndex ?? null, accentHex);
+
+  // Smoothly frame equipment + mannequin (offset lower on mobile so target stays above bottom sheet)
+  const basePos = new THREE.Vector3(...ex.mannequinPose.position);
+  const targetOffset = new THREE.Vector3(...(ex.targetOffset || [0, 1.0, 0]));
+  const isMobileSheetOpen = window.innerWidth <= 780 && !sidePanel.classList.contains("collapsed");
+  if (isMobileSheetOpen) {
+    targetOffset.y -= 0.55;
+  }
+  const camOffset = new THREE.Vector3(...(ex.cameraOffset || [2.4, 1.8, 2.5]));
+  if (isMobileSheetOpen) {
+    camOffset.multiplyScalar(1.22);
+  }
+  const focusTarget = basePos.clone().add(targetOffset);
+  const focusCamPos = focusTarget.clone().add(camOffset);
+  startCameraTween(focusCamPos, focusTarget);
+
+  // Update HUD
+  activeBadgeEl.textContent = `${day.label} • ${ex.setsReps}`;
+  activeTitleEl.textContent = ex.name;
+  activeCueEl.textContent = ex.cue;
+
+  renderTabs();
+  renderExercises();
+}
+
+// --- Equipment Click Selection via Raycasting ---
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDownPos = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  pointerDownPos = { x: e.clientX, y: e.clientY };
+});
+
+renderer.domElement.addEventListener("pointerup", (e) => {
+  const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+  if (dist > 5) return; // Was an orbit/pan drag, not a click
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(sceneContext.interactiveMeshes, false);
+  if (hits.length === 0) return;
+
+  const { equipmentId, unitIndex } = hits[0].object.userData;
+  if (!equipmentId) return;
+
+  // Prefer an exercise matching both equipmentId and unitIndex, else first matching equipmentId
+  let match = null;
+  for (const day of WORKOUT_DAYS) {
+    match =
+      day.exercises.find(
+        (ex) =>
+          ex.equipmentId === equipmentId &&
+          (unitIndex === null || ex.unitIndex === undefined || ex.unitIndex === unitIndex)
+      ) || match;
+  }
+  if (!match) {
+    for (const day of WORKOUT_DAYS) {
+      match = day.exercises.find((ex) => ex.equipmentId === equipmentId);
+      if (match) break;
+    }
+  }
+
+  if (match) {
+    selectExercise(match);
+  } else {
+    // Standalone equipment without a dedicated PPL exercise (e.g., small_tires)
+    sceneContext.setHighlight(equipmentId, unitIndex ?? null, 0x38bdf8);
+    const entry = sceneContext.equipmentRegistry[equipmentId];
+    const obj =
+      unitIndex !== null && entry?.units[unitIndex] ? entry.units[unitIndex] : entry?.root;
+    if (obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const center = new THREE.Vector3();
+      box.getCenter(center);
+      startCameraTween(
+        center.clone().add(new THREE.Vector3(2.2, 1.8, 2.4)),
+        center
+      );
+    }
+    activeBadgeEl.textContent = "Equipment";
+    activeTitleEl.textContent = equipmentNameMap.get(equipmentId) || equipmentId;
+    activeCueEl.textContent = "Select an exercise from the PPL panel to demo.";
+  }
+});
+
+// --- Playback & Panel Controls ---
+playPauseBtn.addEventListener("click", () => {
+  isPlaying = !isPlaying;
+  playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+});
+
+speedSlider.addEventListener("input", (e) => {
+  speedMultiplier = parseFloat(e.target.value);
+  speedValueEl.textContent = `${speedMultiplier.toFixed(1)}x`;
+});
+
+resetViewBtn.addEventListener("click", () => {
+  startCameraTween(OVERVIEW_POS, OVERVIEW_TARGET);
+});
+
+if (clearDoneBtn) {
+  clearDoneBtn.addEventListener("click", () => {
+    const day = WORKOUT_DAYS[activeDayIndex];
+    day.exercises.forEach((ex) => completedIds.delete(ex.id));
+    saveCompleted();
+    renderExercises();
+  });
+}
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+hidePanelBtn.addEventListener("click", () => {
+  sidePanel.classList.add("collapsed");
+  showPanelBtn.classList.add("visible");
+});
+
+showPanelBtn.addEventListener("click", () => {
+  sidePanel.classList.remove("collapsed");
+  showPanelBtn.classList.remove("visible");
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space") {
+    e.preventDefault();
+    isPlaying = !isPlaying;
+    playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+  }
+});
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// --- Init & Main Render Loop ---
+renderTabs();
+renderExercises();
+// Start on Day 1 first exercise (Parallel Bar Dips) so the visualizer opens alive
+selectExercise(WORKOUT_DAYS[0].exercises[0], WORKOUT_DAYS[0]);
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // Update camera tween
+  if (camTween.active) {
+    camTween.elapsed += dt;
+    const rawT = Math.min(1, camTween.elapsed / camTween.duration);
+    const eased = 1 - Math.pow(1 - rawT, 3); // cubic ease-out
+    camera.position.lerpVectors(camTween.startPos, camTween.endPos, eased);
+    controls.target.lerpVectors(camTween.startTarget, camTween.endTarget, eased);
+    if (rawT >= 1) camTween.active = false;
+  }
+
+  // Advance mannequin exercise phase
+  if (isPlaying && activeExercise) {
+    const baseRate = 2.2; // rad/sec
+    animPhase += dt * baseRate * speedMultiplier;
+  }
+
+  if (activeExercise) {
+    evaluateExerciseAnimation(activeExercise, animPhase, mannequin, sceneContext);
+  }
+
+  // Subtle pulse on highlight ring
+  if (sceneContext.highlightRing.visible) {
+    sceneContext.highlightRing.material.opacity =
+      0.58 + 0.25 * Math.sin(now * 0.004);
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Park Gym PPL" />
+  <title>3D Outdoor Gym & PPL Workout Visualizer</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <button id="show-panel-btn" class="panel-toggle-floating" title="Show workout panel">
+    PPL Workouts
+  </button>
+
+  <aside id="side-panel" class="side-panel">
+    <div class="sheet-handle-bar">
+      <span class="sheet-pill"></span>
+    </div>
+    <div class="panel-header">
+      <div>
+        <div class="panel-title">Outdoor Gym PPL</div>
+        <div class="panel-subtitle">Tap an exercise or 3D machine</div>
+      </div>
+      <div class="header-actions">
+        <button id="reset-view-btn" class="icon-btn" title="Reset camera to full gym">Overview</button>
+        <button id="clear-done-btn" class="icon-btn" title="Uncheck completed exercises">Clear</button>
+        <button id="hide-panel-btn" class="icon-btn" title="Collapse panel">Hide</button>
+      </div>
+    </div>
+
+    <div id="day-tabs" class="day-tabs"></div>
+    <div id="day-meta" class="day-meta"></div>
+    <div id="exercise-list" class="exercise-list"></div>
+  </aside>
+
+  <div class="hud-hint">
+    <span>Drag: Orbit</span>
+    <span>Scroll: Zoom</span>
+    <span>Right-drag: Pan</span>
+    <span>Click equipment: Inspect</span>
+  </div>
+
+  <div class="playback-bar">
+    <div class="active-info">
+      <div id="active-badge" class="active-badge">Day 1: Push</div>
+      <div id="active-title" class="active-title">Select an exercise</div>
+      <div id="active-cue" class="active-cue">Orbit freely or pick a movement from the panel.</div>
+    </div>
+
+    <div class="controls-group">
+      <button id="play-pause-btn" class="play-btn">Pause</button>
+      <label class="speed-control">
+        <span>Speed</span>
+        <input id="speed-slider" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+        <span id="speed-value" class="speed-value">1.0x</span>
+      </label>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "Outdoor Gym PPL Visualizer",
+  "short_name": "Park Gym PPL",
+  "description": "Interactive 3D Outdoor Calisthenics & Concrete Gym Push/Pull/Legs workout visualizer.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": []
+}
